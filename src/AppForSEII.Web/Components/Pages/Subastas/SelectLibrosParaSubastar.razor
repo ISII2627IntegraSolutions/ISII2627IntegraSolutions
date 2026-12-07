@@ -1,0 +1,218 @@
+@page "/subastas/selectlibrosparasubastar"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiclient
+@inject SubastaStateContainer subastaState
+@inject NavigationManager navigation
+
+@* Precondición del CU3: solo un cliente conectado puede subastar *@
+@attribute [Authorize]
+
+<PageTitle>Subastar libros</PageTitle>
+
+<div class="container">
+
+    <h3>Seleccionar libros para subastar</h3>
+
+    @* FA1: filtros por título y editorial *@
+    <div class="row mb-3">
+
+        <div class="col-md-4">
+            <label for="titulo" class="form-label">Título</label>
+            <input type="text" class="form-control" id="titulo" placeholder="Introduce un título" @bind="titulo" />
+        </div>
+
+        <div class="col-md-4">
+            <label for="editorial" class="form-label">Editorial</label>
+            <input type="text" class="form-control" id="editorial" placeholder="Introduce una editorial" @bind="editorial" />
+        </div>
+
+        <div class="col-md-4 d-flex align-items-end gap-2">
+            <button class="btn btn-primary" id="BuscarLibros" @onclick="BuscarLibros">
+                Buscar
+            </button>
+            <button class="btn btn-secondary" id="LimpiarFiltros" @onclick="LimpiarFiltros">
+                Limpiar filtros
+            </button>
+        </div>
+
+    </div>
+
+    <div class="row">
+
+        @* Paso 2: listado de libros disponibles para subastar *@
+        <div class="col-md-8">
+            <h4>Libros disponibles</h4>
+
+            @if (mensajeError != null)
+            {
+                <div class="alert alert-danger" id="ErrorsShown">
+                    @mensajeError
+                </div>
+            }
+            else if (libros == null)
+            {
+                <p>Cargando libros...</p>
+            }
+            else if (!libros.Any())
+            {
+                @* FA0: no hay libros (o ninguno cumple los filtros) *@
+                <div class="alert alert-warning" id="NoHayLibros">
+                    @if (string.IsNullOrWhiteSpace(titulo) && string.IsNullOrWhiteSpace(editorial))
+                    {
+                        <span>No hay libros disponibles para subastar.</span>
+                    }
+                    else
+                    {
+                        <span>No hay libros que cumplan los filtros seleccionados.</span>
+                    }
+                </div>
+            }
+            else
+            {
+                <table class="table table-striped table-hover" id="TablaLibros">
+                    <thead>
+                        <tr>
+                            <th>Título</th>
+                            <th>Editorial</th>
+                            <th>Autor</th>
+                            <th>Tipo de libro</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var libro in libros)
+                        {
+                            <tr>
+                                <td>@libro.Titulo</td>
+                                <td>@libro.Editorial</td>
+                                <td>@libro.Autor</td>
+                                <td>@libro.TipoLibro</td>
+                                <td>
+                                    @* Paso 3: añadir el libro a la lista de pujas *@
+                                    <button class="btn btn-success" id="@($"LibroSubastar_{libro.Id}")"
+                                            disabled="@subastaState.Subasta.SubastaItems.Any(si => si.LibroId == libro.Id)"
+                                            @onclick="() => AnadirLibro(libro)">
+                                        Añadir
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        @* Lista de pujas *@
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h4>Lista de pujas</h4>
+
+                    @if (!subastaState.Subasta.SubastaItems.Any())
+                    {
+                        <p>No hay libros seleccionados.</p>
+                    }
+                    else
+                    {
+                        @foreach (var item in subastaState.Subasta.SubastaItems)
+                        {
+                            <div class="border-bottom mb-2 pb-2">
+                                <strong>@item.Titulo</strong>
+                                <p>
+                                    Autor: @item.Autor
+                                    <br />
+                                    Editorial: @item.Editorial
+                                </p>
+
+                                @* FA3: quitar un libro de la lista *@
+                                <button class="btn btn-danger btn-sm" id="@($"EliminarLibro_{item.LibroId}")"
+                                        @onclick="() => EliminarLibro(item)">
+                                    Eliminar
+                                </button>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    @* Paso 4: botón Pujar. FA4: desactivado si no hay libros en la lista *@
+    <div class="row mt-3">
+        <div class="col text-end">
+            <button class="btn btn-primary" id="PujarLibros"
+                    disabled="@(!subastaState.Subasta.SubastaItems.Any())"
+                    @onclick="PujarLibros">
+                Pujar
+            </button>
+        </div>
+    </div>
+
+</div>
+
+@code {
+
+    private ICollection<LibroParaSubastarDTO>? libros;
+
+    private string? titulo;
+    private string? editorial;
+    private string? mensajeError;
+
+    // Al abrir la página se cargan todos los libros sin filtros
+    protected override async Task OnInitializedAsync()
+    {
+        await BuscarLibros();
+    }
+
+    // Llama a la API con los filtros (vacíos = sin filtro)
+    private async Task BuscarLibros()
+    {
+        mensajeError = null;
+
+        try
+        {
+            libros = await apiclient.GetLibrosParaSubastarAsync(
+                string.IsNullOrWhiteSpace(titulo) ? null : titulo.Trim(),
+                string.IsNullOrWhiteSpace(editorial) ? null : editorial.Trim());
+        }
+        catch (ApiException)
+        {
+            libros = new List<LibroParaSubastarDTO>();
+            mensajeError = "Error al obtener los libros disponibles.";
+        }
+        catch (HttpRequestException)
+        {
+            libros = new List<LibroParaSubastarDTO>();
+            mensajeError = "No se ha podido conectar con la API.";
+        }
+    }
+
+    private void AnadirLibro(LibroParaSubastarDTO libro)
+    {
+        subastaState.AddLibroASubasta(libro);
+    }
+
+    private void EliminarLibro(SubastaItemDTO item)
+    {
+        subastaState.EliminarLibroDeSubasta(item);
+    }
+
+    private async Task LimpiarFiltros()
+    {
+        titulo = null;
+        editorial = null;
+        await BuscarLibros();
+    }
+
+    // Paso 4 → paso 5: pasa al formulario de la subasta (UI del Create)
+    private void PujarLibros()
+    {
+        if (subastaState.Subasta.SubastaItems.Any())
+        {
+            navigation.NavigateTo("/subastas/createsubasta");
+        }
+    }
+}
