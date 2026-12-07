@@ -1,0 +1,217 @@
+@page "/subastas/createsubasta"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiclient
+@inject SubastaStateContainer subastaState
+@inject NavigationManager navigation
+@inject AuthenticationStateProvider authenticationStateProvider
+
+@* Precondición del CU3: solo un cliente conectado puede subastar *@
+@attribute [Authorize]
+
+<PageTitle>Crear subasta</PageTitle>
+
+<div class="container">
+
+    <h3>Datos de la subasta</h3>
+
+    @* FA4: sin libros en la lista no se puede continuar *@
+    @if (!subastaState.Subasta.SubastaItems.Any())
+    {
+        <div class="alert alert-warning" id="NoHayLibros">
+            No hay libros en la lista de pujas.
+        </div>
+        <button class="btn btn-secondary" id="VolverASeleccionar" @onclick="VolverASeleccionar">
+            Seleccionar libros
+        </button>
+    }
+    else
+    {
+        @* FA2 y FA5: errores de validación (de la página o de la API) *@
+        @if (errores.Any())
+        {
+            <div class="alert alert-danger" id="ErrorsShown">
+                <ul class="mb-0">
+                    @foreach (var error in errores)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @* Paso 5: datos del cliente (obligatorios) *@
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label for="Nombre" class="form-label">Nombre</label>
+                <input type="text" class="form-control" id="Nombre" @bind="subastaState.Subasta.Nombre" />
+            </div>
+            <div class="col-md-4">
+                <label for="Apellidos" class="form-label">Apellidos</label>
+                <input type="text" class="form-control" id="Apellidos" @bind="subastaState.Subasta.Apellidos" />
+            </div>
+            <div class="col-md-4">
+                <label for="Telefono" class="form-label">Teléfono</label>
+                <input type="text" class="form-control" id="Telefono" @bind="subastaState.Subasta.Telefono" />
+            </div>
+        </div>
+
+        @* Paso 5: método de pago y sus datos *@
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label for="MetodoDePago" class="form-label">Método de pago</label>
+                <select class="form-select" id="MetodoDePago" @bind="subastaState.Subasta.MetodoDePago">
+                    <option value="">Selecciona un método de pago</option>
+                    <option value="Visa">Visa</option>
+                    <option value="GooglePay">GooglePay</option>
+                    <option value="PayPal">PayPal</option>
+                </select>
+            </div>
+
+            @if (subastaState.Subasta.MetodoDePago == "Visa")
+            {
+                <div class="col-md-4">
+                    <label for="NumeroTarjeta" class="form-label">Número de tarjeta</label>
+                    <input type="text" class="form-control" id="NumeroTarjeta" @bind="subastaState.Subasta.NumeroTarjeta" />
+                </div>
+                <div class="col-md-4">
+                    <label for="FechaCaducidad" class="form-label">Fecha de caducidad</label>
+                    <input type="date" class="form-control" id="FechaCaducidad"
+                           @bind="subastaState.Subasta.FechaCaducidad" @bind:format="yyyy-MM-dd" />
+                </div>
+            }
+            else if (subastaState.Subasta.MetodoDePago == "GooglePay")
+            {
+                <div class="col-md-4">
+                    <label for="EmailGooglePay" class="form-label">Correo de GooglePay</label>
+                    <input type="email" class="form-control" id="EmailGooglePay" @bind="subastaState.Subasta.EmailGooglePay" />
+                </div>
+            }
+            else if (subastaState.Subasta.MetodoDePago == "PayPal")
+            {
+                <div class="col-md-4">
+                    <label for="TelefonoPayPal" class="form-label">Teléfono de PayPal</label>
+                    <input type="text" class="form-control" id="TelefonoPayPal" @bind="subastaState.Subasta.TelefonoPayPal" />
+                </div>
+            }
+        </div>
+
+        @* Paso 5: precio de puja y descripción opcional de cada libro *@
+        <h4>Lista de pujas</h4>
+        <table class="table table-striped" id="TablaPujas">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Autor</th>
+                    <th>Editorial</th>
+                    <th>Precio de puja (€)</th>
+                    <th>Descripción (opcional)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in subastaState.Subasta.SubastaItems)
+                {
+                    <tr>
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.Editorial</td>
+                        <td>
+                            <input type="number" class="form-control" min="1" step="0.01"
+                                   id="@($"PrecioPuja_{item.LibroId}")" @bind="item.PrecioPuja" />
+                        </td>
+                        <td>
+                            <input type="text" class="form-control" placeholder="Entre 20 y 100 caracteres"
+                                   id="@($"Descripcion_{item.LibroId}")" @bind="item.Descripcion" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <h5 id="PrecioTotal">Total: @subastaState.PrecioTotal.ToString("F2") €</h5>
+
+        @* FA6: volver para modificar la lista antes de confirmar *@
+        <div class="row mt-3">
+            <div class="col d-flex justify-content-end gap-2">
+                <button class="btn btn-secondary" id="ModificarLibros" @onclick="VolverASeleccionar">
+                    Modificar libros
+                </button>
+                <button class="btn btn-primary" id="ConfirmarSubasta" @onclick="ConfirmarSubasta">
+                    Confirmar subasta
+                </button>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+
+    private List<string> errores = new List<string>();
+
+    private void VolverASeleccionar()
+    {
+        navigation.NavigateTo("/subastas/selectlibrosparasubastar");
+    }
+
+    // Comprueba los datos (FA2 y FA5) y, si están bien, crea la subasta con la API
+    private async Task ConfirmarSubasta()
+    {
+        errores.Clear();
+        var subasta = subastaState.Subasta;
+
+        // FA5: campos obligatorios
+        if (string.IsNullOrWhiteSpace(subasta.Nombre))
+            errores.Add("El nombre es obligatorio.");
+        if (string.IsNullOrWhiteSpace(subasta.Apellidos))
+            errores.Add("Los apellidos son obligatorios.");
+        if (string.IsNullOrWhiteSpace(subasta.Telefono))
+            errores.Add("El teléfono es obligatorio.");
+        if (string.IsNullOrWhiteSpace(subasta.MetodoDePago))
+            errores.Add("Debes seleccionar un método de pago.");
+
+        // FA2: puja mínima 1 y descripción opcional de 20 a 100 caracteres
+        foreach (var item in subasta.SubastaItems)
+        {
+            if (item.PrecioPuja < 1)
+                errores.Add($"La puja por '{item.Titulo}' debe ser como mínimo 1.");
+
+            if (string.IsNullOrWhiteSpace(item.Descripcion))
+                item.Descripcion = null;
+            else if (item.Descripcion.Length < 20 || item.Descripcion.Length > 100)
+                errores.Add($"La descripción de '{item.Titulo}' debe tener entre 20 y 100 caracteres.");
+        }
+
+        if (errores.Any())
+            return;
+
+        // El cliente es el usuario conectado
+        var authState = await authenticationStateProvider.GetAuthenticationStateAsync();
+        subasta.CustomerUserName = authState.User.Identity?.Name ?? "";
+        subasta.PrecioTotal = subastaState.PrecioTotal;
+
+        try
+        {
+            SubastaDetailDTO subastaCreada = await apiclient.CreateSubastaAsync(subasta);
+
+            // Paso 6-7: subasta creada → se vacía la lista y se va al resumen
+            subastaState.SubastaProcesada();
+            navigation.NavigateTo($"/subastas/detailssubasta/{subastaCreada.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> ex)
+        {
+            // 400: la API devuelve los errores de validación
+            foreach (var campo in ex.Result.Errors)
+                errores.AddRange(campo.Value);
+        }
+        catch (ApiException)
+        {
+            errores.Add("No se ha podido crear la subasta.");
+        }
+        catch (HttpRequestException)
+        {
+            errores.Add("No se ha podido conectar con la API.");
+        }
+    }
+}
