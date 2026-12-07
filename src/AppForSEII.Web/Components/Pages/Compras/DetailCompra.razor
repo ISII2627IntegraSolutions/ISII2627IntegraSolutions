@@ -1,0 +1,171 @@
+@page "/compras/detailcompra"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@attribute [Authorize]
+
+@inject AppForSEIIAPIClient apiclient
+@inject NavigationManager navigation
+
+<PageTitle>Detalles de la compra</PageTitle>
+
+
+<div class="container">
+
+    <h3>Detalles de la compra</h3>
+
+    @if (compra == null)
+    {
+        <p>@error</p>
+    }
+    
+    else
+    {
+        <h4>Datos del comprador</h4>
+
+        <table class="table table-borderless table-sm">
+            <tr>
+                <th>Nombre y apellidos</th>
+                <td id="NombreApellidos">
+                    @compra.NombreComprador @compra.ApellidoComprador
+                </td>
+            </tr>
+
+            <tr>
+                <th>Dirección</th>
+                <td id="Direccion">
+                    @compra.Direccion
+                </td>
+            </tr>
+
+            <tr>
+                <th>Teléfono</th>
+                <td id="Telefono">
+                    @compra.TelefonoComprador
+                </td>
+            </tr>
+        </table>
+
+        <h4>Datos de la compra</h4>
+
+        <table class="table table-borderless table-sm">
+            <tr>
+                <th>Fecha de compra</th>
+                <td id="FechaCompra">
+                    @compra.FechaCompra.ToString("dd/MM/yyyy")
+                </td>
+            </tr>
+
+            <tr>
+                <th>Método de pago</th>
+                <td id="MetodoDePago">
+                    @compra.MetodoDePago
+                </td>
+            </tr>
+
+            @if (!string.IsNullOrWhiteSpace(compra.CodigoDescuento))
+            {
+                <tr>
+                    <th>Código de descuento</th>
+                    <td id="CodigoDescuento">
+                        @compra.CodigoDescuento
+                    </td>
+                </tr>
+            }
+
+        </table>
+
+<h4>Libros comprados</h4>
+
+<table class="table" id="LibrosComprados">
+    <thead>
+        <tr>
+            <th scope="col">Título</th>
+            <th scope="col">Género</th>
+            <th scope="col">Editorial</th>
+            <th scope="col">Precio de compra</th>
+            <th scope="col">Cantidad</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (CompraItemDTO item in compra.CompraItems)
+        {
+            <tr id="CompraItem_@item.LibroId">
+                <td>@item.Titulo</td>
+                <td>@item.Genero</td>
+                <td>@item.Editorial</td>
+                <td>@item.PrecioCompra.ToString("F2") €</td>
+                <td>@item.Cantidad</td>
+            </tr>
+        }
+    </tbody>
+
+    <tfoot>
+        <tr>
+            <th scope="row" colspan="4" class="text-end">
+                Precio total
+            </th>
+            <td id="PrecioTotal">
+                @compra.PrecioTotal.ToString("F2") €
+            </td>
+        </tr>
+    </tfoot>
+</table>
+
+
+    }
+
+
+</div>
+
+
+
+@code {
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int? CompraID { get; set; }
+
+    private ComprasDetailDTO compra;
+    private string error = "";
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        string userName = "";
+
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            var user = authState.User;
+
+            if (user is not null)
+            {
+                if (user.Identity is not null && user.Identity.IsAuthenticated)
+                {
+                    userName = user.Identity.Name ?? "";
+                }
+            }
+        }
+
+        try
+        {
+            compra = await apiclient.GetDetailsForComprasAsync(CompraID);
+        }
+        catch (ApiException)
+        {
+            compra = null;
+        }
+
+        if (compra == null || compra.CustomerUserName != userName)
+        {
+            compra = null;
+            error = $"No tienes autorización para ver esta compra o no existe una compra con ID={CompraID}.";
+        }
+    }
+}
+
