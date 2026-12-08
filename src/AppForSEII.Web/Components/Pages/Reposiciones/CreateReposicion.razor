@@ -1,0 +1,276 @@
+@page "/reposiciones/createreposicion"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiclient
+@inject ReposicionStateContainer reposicionState
+@inject NavigationManager navigation
+@inject AuthenticationStateProvider authenticationStateProvider
+
+@* Precondición del CU2: solo un usuario conectado puede reponer libros *@
+@attribute [Authorize]
+
+<PageTitle>Reponer libros</PageTitle>
+
+<div class="container">
+
+    <h3>Datos de la reposición</h3>
+
+    @* FA2: sin libros en el carrito no se puede continuar *@
+    @if (!reposicionState.Reposicion.ReposicionItems.Any())
+    {
+        <div class="alert alert-warning" id="NoHayLibros">
+            No hay libros en el carrito de reposición.
+        </div>
+        <button class="btn btn-secondary" id="VolverASeleccionar" @onclick="VolverASeleccionar">
+            Seleccionar libros
+        </button>
+    }
+    else
+    {
+        @* FA4: errores de validación (de la página o de la API) *@
+        @if (errores.Any())
+        {
+            <div class="alert alert-danger" id="ErrorsShown">
+                <ul class="mb-0">
+                    @foreach (var error in errores)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @* Paso 5: datos del usuario (obligatorios) *@
+        @* MODIFICAR: un campo nuevo sería otro input aquí con @bind a su propiedad del DTO, y su comprobación en ConfirmarReposicion *@
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <label for="Nombre" class="form-label">Nombre</label>
+                <input type="text" class="form-control" id="Nombre" @bind="reposicionState.Reposicion.Nombre" />
+            </div>
+            <div class="col-md-3">
+                <label for="PrimerApellido" class="form-label">Primer apellido</label>
+                <input type="text" class="form-control" id="PrimerApellido" @bind="reposicionState.Reposicion.PrimerApellido" />
+            </div>
+            <div class="col-md-3">
+                <label for="SegundoApellido" class="form-label">Segundo apellido</label>
+                <input type="text" class="form-control" id="SegundoApellido" @bind="reposicionState.Reposicion.SegundoApellido" />
+            </div>
+            <div class="col-md-3">
+                <label for="Telefono" class="form-label">Teléfono</label>
+                <input type="text" class="form-control" id="Telefono" @bind="reposicionState.Reposicion.Telefono" />
+            </div>
+        </div>
+
+        @* Paso 5: método de pago y sus datos (cada método enseña sus campos) *@
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label for="MetodoDePago" class="form-label">Método de pago</label>
+                <select class="form-select" id="MetodoDePago" @bind="reposicionState.Reposicion.MetodoDePago">
+                    <option value="">Selecciona un método de pago</option>
+                    <option value="Visa">Visa</option>
+                    <option value="GooglePay">GooglePay</option>
+                    <option value="PayPal">PayPal</option>
+                </select>
+            </div>
+
+            @if (reposicionState.Reposicion.MetodoDePago == "Visa")
+            {
+                <div class="col-md-4">
+                    <label for="NumeroTarjeta" class="form-label">Número de tarjeta</label>
+                    <input type="text" class="form-control" id="NumeroTarjeta" @bind="reposicionState.Reposicion.NumeroTarjeta" />
+                </div>
+                <div class="col-md-4">
+                    <label for="FechaCaducidad" class="form-label">Fecha de caducidad</label>
+                    <input type="date" class="form-control" id="FechaCaducidad"
+                           @bind="reposicionState.Reposicion.FechaCaducidad" @bind:format="yyyy-MM-dd" />
+                </div>
+            }
+            else if (reposicionState.Reposicion.MetodoDePago == "GooglePay")
+            {
+                <div class="col-md-4">
+                    <label for="EmailGooglePay" class="form-label">Correo de GooglePay</label>
+                    <input type="email" class="form-control" id="EmailGooglePay" @bind="reposicionState.Reposicion.EmailGooglePay" />
+                </div>
+            }
+            else if (reposicionState.Reposicion.MetodoDePago == "PayPal")
+            {
+                <div class="col-md-4">
+                    <label for="TelefonoPayPal" class="form-label">Teléfono de PayPal</label>
+                    <input type="text" class="form-control" id="TelefonoPayPal" @bind="reposicionState.Reposicion.TelefonoPayPal" />
+                </div>
+            }
+        </div>
+
+        @* Paso 5: comentario opcional (entre 20 y 100 caracteres) *@
+        <div class="row mb-3">
+            <div class="col">
+                <label for="Comentario" class="form-label">Comentario (opcional)</label>
+                <textarea class="form-control" id="Comentario" rows="2" placeholder="Entre 20 y 100 caracteres"
+                          @bind="reposicionState.Reposicion.Comentario"></textarea>
+            </div>
+        </div>
+
+        @* Paso 5: libros seleccionados con su cantidad (mayor que 1) *@
+        <h4>Libros a reponer</h4>
+        <table class="table table-striped" id="TablaReposicion">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Autor</th>
+                    <th>Precio de reposición</th>
+                    <th>Cantidad</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in reposicionState.Reposicion.ReposicionItems)
+                {
+                    <tr>
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.PrecioReposicion.ToString("F2") €</td>
+                        <td>
+                            <input type="number" class="form-control" min="2" step="1"
+                                   id="@($"Cantidad_{item.LibroId}")" @bind="item.Cantidad" />
+                        </td>
+                        <td>
+                            @* FA3: quitar un libro del carrito; el total se actualiza solo *@
+                            <button class="btn btn-danger btn-sm" id="@($"EliminarLibro_{item.LibroId}")"
+                                    @onclick="() => EliminarLibro(item)">
+                                Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <h5 id="PrecioTotal">Total: @reposicionState.PrecioTotal.ToString("F2") €</h5>
+
+        <div class="row mt-3">
+            <div class="col d-flex justify-content-end gap-2">
+                <button class="btn btn-secondary" id="ModificarLibros" @onclick="VolverASeleccionar">
+                    Modificar libros
+                </button>
+                @* Paso 6: el usuario confirma la reposición *@
+                <button class="btn btn-primary" id="ConfirmarReposicion" @onclick="ConfirmarReposicion">
+                    Reponer
+                </button>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+
+    // Errores que se enseñan arriba del formulario (FA4)
+    private List<string> errores = new List<string>();
+
+    private void VolverASeleccionar()
+    {
+        navigation.NavigateTo("/reposiciones/selectlibrosparareponer");
+    }
+
+    private void EliminarLibro(ReposicionItemDTO item)
+    {
+        reposicionState.EliminarLibroDeReposicion(item);
+    }
+
+    // Paso 6: comprueba los datos (FA4) y, si están bien, crea la reposición con la API
+    private async Task ConfirmarReposicion()
+    {
+        errores.Clear();
+        var reposicion = reposicionState.Reposicion;
+
+        // FA4: campos obligatorios del usuario
+        if (string.IsNullOrWhiteSpace(reposicion.Nombre))
+            errores.Add("El nombre es obligatorio.");
+        if (string.IsNullOrWhiteSpace(reposicion.PrimerApellido))
+            errores.Add("El primer apellido es obligatorio.");
+        if (string.IsNullOrWhiteSpace(reposicion.SegundoApellido))
+            errores.Add("El segundo apellido es obligatorio.");
+        if (string.IsNullOrWhiteSpace(reposicion.Telefono))
+            errores.Add("El teléfono es obligatorio.");
+
+        // FA4: método de pago y sus datos
+        if (string.IsNullOrWhiteSpace(reposicion.MetodoDePago))
+        {
+            errores.Add("Debes seleccionar un método de pago.");
+        }
+        else if (reposicion.MetodoDePago == "Visa")
+        {
+            if (string.IsNullOrWhiteSpace(reposicion.NumeroTarjeta))
+                errores.Add("Debes introducir el número de tarjeta.");
+            if (!reposicion.FechaCaducidad.HasValue || reposicion.FechaCaducidad.Value.Date < DateTime.Today)
+                errores.Add("Debes introducir una fecha de caducidad válida.");
+        }
+        else if (reposicion.MetodoDePago == "GooglePay")
+        {
+            if (string.IsNullOrWhiteSpace(reposicion.EmailGooglePay))
+                errores.Add("Debes introducir el correo de GooglePay.");
+        }
+        else if (reposicion.MetodoDePago == "PayPal")
+        {
+            if (string.IsNullOrWhiteSpace(reposicion.TelefonoPayPal))
+                errores.Add("Debes introducir el teléfono de PayPal.");
+        }
+
+        // Paso 5: comentario opcional, pero si se escribe debe tener entre 20 y 100 caracteres
+        if (string.IsNullOrWhiteSpace(reposicion.Comentario))
+            reposicion.Comentario = null;
+        else if (reposicion.Comentario.Length < 20 || reposicion.Comentario.Length > 100)
+            errores.Add("El comentario debe tener entre 20 y 100 caracteres.");
+
+        // Paso 5: la cantidad de cada libro debe ser mayor que 1
+        // MODIFICAR: si cambia la cantidad mínima, se cambia el 2 aquí, en el min="2" del input y en la API
+        foreach (var item in reposicion.ReposicionItems)
+        {
+            if (item.Cantidad < 2)
+                errores.Add($"La cantidad de '{item.Titulo}' debe ser mayor que 1.");
+        }
+
+        if (errores.Any())
+            return;
+
+        // Los datos de pago que no corresponden al método elegido se mandan vacíos
+        if (reposicion.MetodoDePago != "Visa")
+        {
+            reposicion.NumeroTarjeta = null;
+            reposicion.FechaCaducidad = null;
+        }
+        if (reposicion.MetodoDePago != "GooglePay")
+            reposicion.EmailGooglePay = null;
+        if (reposicion.MetodoDePago != "PayPal")
+            reposicion.TelefonoPayPal = null;
+
+        // El usuario de la reposición es el usuario conectado
+        var authState = await authenticationStateProvider.GetAuthenticationStateAsync();
+        reposicion.CustomerUserName = authState.User.Identity?.Name ?? "";
+        reposicion.PrecioTotal = reposicionState.PrecioTotal;
+
+        try
+        {
+            ReposicionDetailDTO reposicionCreada = await apiclient.CreateReposicionAsync(reposicion);
+
+            // Paso 7: reposición creada → se vacía el carrito y se va al recibo
+            reposicionState.ReposicionProcesada();
+            navigation.NavigateTo($"/reposiciones/detailsreposicion/{reposicionCreada.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> ex)
+        {
+            // 400: la API devuelve los errores de validación
+            foreach (var campo in ex.Result.Errors)
+                errores.AddRange(campo.Value);
+        }
+        catch (ApiException)
+        {
+            errores.Add("No se ha podido crear la reposición.");
+        }
+        catch (HttpRequestException)
+        {
+            errores.Add("No se ha podido conectar con la API.");
+        }
+    }
+}
