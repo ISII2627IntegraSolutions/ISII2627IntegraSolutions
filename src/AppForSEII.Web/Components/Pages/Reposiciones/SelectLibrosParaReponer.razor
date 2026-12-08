@@ -1,0 +1,226 @@
+@page "/reposiciones/selectlibrosparareponer"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiclient
+@inject ReposicionStateContainer reposicionState
+@inject NavigationManager navigation
+
+@* Precondición del CU2: solo un usuario conectado puede reponer libros *@
+@attribute [Authorize]
+
+<PageTitle>Reponer libros</PageTitle>
+
+<div class="container">
+
+    <h3>Seleccionar libros para reponer</h3>
+
+    @* FA1: filtros por autor y género *@
+    @* MODIFICAR: un filtro nuevo sería otro input aquí, su variable en @code y pasarlo en GetLibrosParaReponerAsync *@
+    <div class="row mb-3">
+
+        <div class="col-md-4">
+            <label for="autor" class="form-label">Autor</label>
+            <input type="text" class="form-control" id="autor" placeholder="Introduce un autor" @bind="autor" />
+        </div>
+
+        <div class="col-md-4">
+            <label for="genero" class="form-label">Género</label>
+            <input type="text" class="form-control" id="genero" placeholder="Introduce un género" @bind="genero" />
+        </div>
+
+        <div class="col-md-4 d-flex align-items-end gap-2">
+            <button class="btn btn-primary" id="BuscarLibros" @onclick="BuscarLibros">
+                Buscar
+            </button>
+            <button class="btn btn-secondary" id="LimpiarFiltros" @onclick="LimpiarFiltros">
+                Limpiar filtros
+            </button>
+        </div>
+
+    </div>
+
+    <div class="row">
+
+        @* Paso 2: libros no disponibles (stock = 0) *@
+        <div class="col-md-8">
+            <h4>Libros para reponer</h4>
+
+            @if (mensajeError != null)
+            {
+                <div class="alert alert-danger" id="ErrorsShown">
+                    @mensajeError
+                </div>
+            }
+            else if (libros == null)
+            {
+                <p>Cargando libros...</p>
+            }
+            else if (!libros.Any())
+            {
+                @* FA0: no hay libros para reponer (o ninguno cumple los filtros) *@
+                <div class="alert alert-warning" id="NoHayLibros">
+                    @if (string.IsNullOrWhiteSpace(autor) && string.IsNullOrWhiteSpace(genero))
+                    {
+                        <span>No hay libros que necesiten reposición.</span>
+                    }
+                    else
+                    {
+                        <span>No hay libros que cumplan los filtros seleccionados.</span>
+                    }
+                </div>
+            }
+            else
+            {
+                @* MODIFICAR: para mostrar otra columna, se añade un <th> aquí y su <td> en el foreach *@
+                <table class="table table-striped table-hover" id="TablaLibros">
+                    <thead>
+                        <tr>
+                            <th>Título</th>
+                            <th>Autor</th>
+                            <th>Género</th>
+                            <th>Fecha de lanzamiento</th>
+                            <th>Precio de reposición</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var libro in libros)
+                        {
+                            <tr>
+                                <td>@libro.Titulo</td>
+                                <td>@libro.Autor</td>
+                                <td>@libro.Genero</td>
+                                <td>@libro.FechaLanzamiento.ToString("dd/MM/yyyy")</td>
+                                <td>@libro.PrecioReposicion.ToString("F2") €</td>
+                                <td>
+                                    @* Paso 3: añadir el libro al carrito de reposición *@
+                                    <button class="btn btn-success" id="@($"LibroReponer_{libro.Id}")"
+                                            disabled="@reposicionState.Reposicion.ReposicionItems.Any(ri => ri.LibroId == libro.Id)"
+                                            @onclick="() => AnadirLibro(libro)">
+                                        Añadir
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        @* Paso 3: carrito de reposición con el precio total *@
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h4>Carrito de reposición</h4>
+
+                    @if (!reposicionState.Reposicion.ReposicionItems.Any())
+                    {
+                        <p id="CarritoVacio">No hay libros seleccionados.</p>
+                    }
+                    else
+                    {
+                        @foreach (var item in reposicionState.Reposicion.ReposicionItems)
+                        {
+                            <div class="border-bottom mb-2 pb-2">
+                                <strong>@item.Titulo</strong>
+                                <p>
+                                    Autor: @item.Autor
+                                    <br />
+                                    Precio de reposición: @item.PrecioReposicion.ToString("F2") €
+                                </p>
+
+                                @* FA3: quitar un libro del carrito *@
+                                <button class="btn btn-danger btn-sm" id="@($"EliminarLibro_{item.LibroId}")"
+                                        @onclick="() => EliminarLibro(item)">
+                                    Eliminar
+                                </button>
+                            </div>
+                        }
+                    }
+
+                    <h5 id="PrecioTotal">Total: @reposicionState.PrecioTotal.ToString("F2") €</h5>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    @* Paso 4: botón Reponer Libros. FA2: desactivado si el carrito está vacío *@
+    <div class="row mt-3">
+        <div class="col text-end">
+            <button class="btn btn-primary" id="ReponerLibros"
+                    disabled="@(!reposicionState.Reposicion.ReposicionItems.Any())"
+                    @onclick="ReponerLibros">
+                Reponer Libros
+            </button>
+        </div>
+    </div>
+
+</div>
+
+@code {
+
+    // Libros que devuelve la API (null mientras se cargan)
+    private ICollection<LibroParaReponerDTO>? libros;
+
+    // Valores de los filtros (FA1)
+    private string? autor;
+    private string? genero;
+    private string? mensajeError;
+
+    // Al abrir la página se cargan todos los libros sin filtros
+    protected override async Task OnInitializedAsync()
+    {
+        await BuscarLibros();
+    }
+
+    // FA1: llama a la API con los filtros (vacíos = sin filtro)
+    private async Task BuscarLibros()
+    {
+        mensajeError = null;
+
+        try
+        {
+            libros = await apiclient.GetLibrosParaReponerAsync(
+                string.IsNullOrWhiteSpace(autor) ? null : autor.Trim(),
+                string.IsNullOrWhiteSpace(genero) ? null : genero.Trim());
+        }
+        catch (ApiException)
+        {
+            libros = new List<LibroParaReponerDTO>();
+            mensajeError = "Error al obtener los libros para reponer.";
+        }
+        catch (HttpRequestException)
+        {
+            libros = new List<LibroParaReponerDTO>();
+            mensajeError = "No se ha podido conectar con la API.";
+        }
+    }
+
+    private void AnadirLibro(LibroParaReponerDTO libro)
+    {
+        reposicionState.AddLibroAReposicion(libro);
+    }
+
+    private void EliminarLibro(ReposicionItemDTO item)
+    {
+        reposicionState.EliminarLibroDeReposicion(item);
+    }
+
+    private async Task LimpiarFiltros()
+    {
+        autor = null;
+        genero = null;
+        await BuscarLibros();
+    }
+
+    // Paso 4 → paso 5: pasa al formulario de la reposición (UI del Create)
+    private void ReponerLibros()
+    {
+        if (reposicionState.Reposicion.ReposicionItems.Any())
+        {
+            navigation.NavigateTo("/reposiciones/createreposicion");
+        }
+    }
+}
