@@ -1,0 +1,137 @@
+@page "/reposiciones/detailsreposicion/{Id:int}"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiclient
+
+@* Precondición del CU2: solo un usuario conectado puede ver su reposición *@
+@attribute [Authorize]
+
+<PageTitle>Recibo de la reposición</PageTitle>
+
+<div class="container">
+
+    <h3>Recibo de la reposición</h3>
+
+    @if (reposicion == null)
+    {
+        <p id="ErrorsShown">@error</p>
+    }
+    else
+    {
+        @* Paso 7: datos del usuario *@
+        <h4>Datos del usuario</h4>
+
+        <table class="table table-borderless table-sm">
+            <tr>
+                <th>Nombre y apellidos</th>
+                <td id="NombreApellidos">
+                    @reposicion.Nombre @reposicion.PrimerApellido @reposicion.SegundoApellido
+                </td>
+            </tr>
+            <tr>
+                <th>Teléfono</th>
+                <td id="Telefono">@reposicion.Telefono</td>
+            </tr>
+        </table>
+
+        @* Paso 7: datos de la reposición *@
+        @* MODIFICAR: un dato nuevo del ReposicionDetailDTO se enseña con otra fila <tr> aquí *@
+        <h4>Datos de la reposición</h4>
+
+        <table class="table table-borderless table-sm">
+            <tr>
+                <th>Fecha de reposición</th>
+                <td id="FechaReposicion">@reposicion.FechaReposicion.ToString("dd/MM/yyyy")</td>
+            </tr>
+            <tr>
+                <th>Método de pago</th>
+                <td id="MetodoDePago">@reposicion.MetodoDePago</td>
+            </tr>
+            @if (!string.IsNullOrWhiteSpace(reposicion.Comentario))
+            {
+                <tr>
+                    <th>Comentario</th>
+                    <td id="Comentario">@reposicion.Comentario</td>
+                </tr>
+            }
+        </table>
+
+        @* Paso 7: libros repuestos (título, autor y cantidad) y precio total *@
+        <h4>Libros repuestos</h4>
+
+        <table class="table" id="LibrosRepuestos">
+            <thead>
+                <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Autor</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Precio de reposición</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (ReposicionItemDTO item in reposicion.ReposicionItems)
+                {
+                    <tr id="ReposicionItem_@item.LibroId">
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.Cantidad</td>
+                        <td>@item.PrecioReposicion.ToString("F2") €</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row" colspan="3" class="text-end">Precio total</th>
+                    <td id="PrecioTotal">@reposicion.PrecioTotal.ToString("F2") €</td>
+                </tr>
+            </tfoot>
+        </table>
+    }
+
+</div>
+
+@code {
+    // Id de la reposición, viene en la URL: /reposiciones/detailsreposicion/5
+    [Parameter]
+    public int Id { get; set; }
+
+    private ReposicionDetailDTO? reposicion;
+    private string error = "";
+
+    // Usuario conectado (lo da Blazor)
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        string userName = "";
+
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            if (authState.User.Identity is not null && authState.User.Identity.IsAuthenticated)
+                userName = authState.User.Identity.Name ?? "";
+        }
+
+        try
+        {
+            reposicion = await apiclient.GetDetailsForReposicionAsync(Id);
+        }
+        catch (ApiException)
+        {
+            reposicion = null;
+        }
+        catch (HttpRequestException)
+        {
+            reposicion = null;
+        }
+
+        // Solo el usuario que hizo la reposición puede ver su recibo
+        if (reposicion == null || reposicion.CustomerUserName != userName)
+        {
+            reposicion = null;
+            error = $"No tienes autorización para ver esta reposición o no existe una reposición con ID={Id}.";
+        }
+    }
+}
