@@ -1,0 +1,1 @@
+UPDATE [dbo].[Libros] SET [Stock]=5 WHERE [Stock]=0
