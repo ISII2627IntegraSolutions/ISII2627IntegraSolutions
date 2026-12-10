@@ -1,0 +1,137 @@
+@page "/subastas/detailssubasta/{SubastaId:int}"
+
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@* Precondición del CU3: solo un cliente conectado *@
+@attribute [Authorize]
+
+@inject AppForSEIIAPIClient apiclient
+@inject NavigationManager navigation
+
+<PageTitle>Detalles de la subasta</PageTitle>
+
+<div class="container">
+
+    <h3>Detalles de la subasta</h3>
+
+    @if (subasta == null)
+    {
+        <div class="alert alert-danger" id="ErrorsShown">@error</div>
+    }
+    else
+    {
+        @* Paso 7: resumen con los datos del cliente *@
+        <h4>Datos del cliente</h4>
+        <table class="table table-borderless table-sm">
+            <tr>
+                <th>Nombre y apellidos</th>
+                <td id="NombreApellidos">@subasta.Nombre @subasta.Apellidos</td>
+            </tr>
+            <tr>
+                <th>Teléfono</th>
+                <td id="Telefono">@subasta.Telefono</td>
+            </tr>
+        </table>
+
+        @* Datos de la subasta *@
+        <h4>Datos de la subasta</h4>
+        <table class="table table-borderless table-sm">
+            <tr>
+                <th>Fecha de la subasta</th>
+                <td id="FechaSubasta">@subasta.FechaSubasta.ToString("dd/MM/yyyy")</td>
+            </tr>
+            <tr>
+                <th>Método de pago</th>
+                <td id="MetodoDePago">@subasta.MetodoDePago</td>
+            </tr>
+        </table>
+
+        @* Libros por los que se ha pujado *@
+        <h4>Libros subastados</h4>
+        <table class="table" id="LibrosSubastados">
+            <thead>
+                <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Autor</th>
+                    <th scope="col">Editorial</th>
+                    <th scope="col">Precio de puja</th>
+                    <th scope="col">Descripción</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (SubastaItemDTO item in subasta.SubastaItems)
+                {
+                    <tr id="SubastaItem_@item.LibroId">
+                        <td>@item.Titulo</td>
+                        <td>@item.Autor</td>
+                        <td>@item.Editorial</td>
+                        <td>@item.PrecioPuja.ToString("F2") €</td>
+                        <td>@item.Descripcion</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row" colspan="3" class="text-end">Precio total</th>
+                    <td id="PrecioTotal">@subasta.PrecioTotal.ToString("F2") €</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <button class="btn btn-primary" id="NuevaSubasta" @onclick="NuevaSubasta">
+            Hacer otra subasta
+        </button>
+    }
+
+</div>
+
+@code {
+    // El id llega en la URL desde CreateSubasta: /subastas/detailssubasta/{id}
+    [Parameter]
+    public int SubastaId { get; set; }
+
+    private SubastaDetailDTO? subasta;
+    private string error = "";
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Usuario conectado: solo puede ver sus propias subastas
+        string userName = "";
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            if (authState.User.Identity is not null && authState.User.Identity.IsAuthenticated)
+            {
+                userName = authState.User.Identity.Name ?? "";
+            }
+        }
+
+        try
+        {
+            subasta = await apiclient.GetDetailsForSubastaAsync(SubastaId);
+        }
+        catch (ApiException)
+        {
+            subasta = null;
+        }
+
+        if (subasta == null || subasta.CustomerUserName != userName)
+        {
+            subasta = null;
+            error = $"No tienes autorización para ver esta subasta o no existe una subasta con ID={SubastaId}.";
+        }
+    }
+
+    private void NuevaSubasta()
+    {
+        navigation.NavigateTo("/subastas/selectlibrosparasubastar");
+    }
+}
+
+
