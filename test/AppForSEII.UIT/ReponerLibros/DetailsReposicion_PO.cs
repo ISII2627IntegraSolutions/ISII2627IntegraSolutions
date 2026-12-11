@@ -1,4 +1,6 @@
 // PAGEOBJECT de la UI del Details del CU2 (/reposiciones/detailsreposicion/{id})
+// Solo lee: comprueba que el recibo enseña los datos correctos (lo usa la prueba UC2_01)
+// Hereda de PageObject (carpeta Shared). La usa: CUReponerLibros_UIT.cs
 using AppForSEII.UIT.Shared;
 using OpenQA.Selenium;
 using Xunit.Abstractions;
@@ -22,6 +24,7 @@ namespace AppForSEII.UIT.ReponerLibros
         }
 
         // Paso 7: datos del usuario (nombre y los dos apellidos, teléfono)
+        // && = solo es true si las dos comprobaciones son true
         public bool CheckDatosUsuario(string expectedNombreApellidos, string expectedTelefono)
         {
             WaitForBeingVisible(nombreApellidos);
@@ -39,6 +42,7 @@ namespace AppForSEII.UIT.ReponerLibros
                 && Comprobar(metodoDePago, expectedMetodoPago)
                 && Comprobar(precioTotal, expectedPrecioTotal);
 
+            // El comentario es opcional: solo se comprueba si se espera alguno
             if (expectedComentario != "")
                 result = result && Comprobar(comentario, expectedComentario);
 
@@ -52,6 +56,7 @@ namespace AppForSEII.UIT.ReponerLibros
         }
 
         // Compara el texto de un elemento con el esperado y, si no coincide, lo escribe en la salida de la prueba
+        // (_output.WriteLine = mensaje que se ve al abrir la prueba en el panel de Testing)
         private bool Comprobar(By campo, string esperado)
         {
             string actual = _driver.FindElement(campo).Text;

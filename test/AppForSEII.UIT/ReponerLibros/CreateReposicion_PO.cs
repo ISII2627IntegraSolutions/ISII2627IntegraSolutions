@@ -1,4 +1,6 @@
 // PAGEOBJECT de la UI del Create del CU2 (/reposiciones/createreposicion)
+// Rellena el formulario, cambia cantidades, elimina libros, pulsa los botones y lee errores y datos
+// Hereda de PageObject (carpeta Shared). La usa: CUReponerLibros_UIT.cs
 using AppForSEII.UIT.Shared;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Support.UI;
@@ -9,6 +11,7 @@ namespace AppForSEII.UIT.ReponerLibros
     public class CreateReposicion_PO : PageObject
     {
         // Localizadores: el id de cada elemento de CreateReposicion.razor
+        // MODIFICAR: un campo nuevo en el formulario necesita aquí su By.Id
         private By inputNombre = By.Id("Nombre");
         private By inputPrimerApellido = By.Id("PrimerApellido");
         private By inputSegundoApellido = By.Id("SegundoApellido");
@@ -40,6 +43,7 @@ namespace AppForSEII.UIT.ReponerLibros
             Escribir(inputSegundoApellido, segundoApellido);
             Escribir(inputTelefono, telefono);
 
+            // SelectElement = sirve para manejar un <select>; SelectByValue elige el <option> con ese value
             new SelectElement(_driver.FindElement(selectMetodoPago)).SelectByValue(metodoPago);
             // Tab cierra la lista desplegable para que no tape otros botones
             _driver.FindElement(selectMetodoPago).SendKeys(Keys.Tab);
@@ -56,6 +60,7 @@ namespace AppForSEII.UIT.ReponerLibros
 
         public void RellenarDatosGooglePay(string email)
         {
+            // El campo solo aparece después de elegir GooglePay: por eso se espera a que se vea
             WaitForBeingVisible(inputEmailGooglePay);
             Escribir(inputEmailGooglePay, email);
         }
@@ -71,13 +76,14 @@ namespace AppForSEII.UIT.ReponerLibros
             Escribir(inputComentario, comentario);
         }
 
-        // Paso 5: cantidad de reposición de un libro (por su id)
+        // Paso 5: cantidad de reposición de un libro (input Cantidad_4, Cantidad_6...)
+        // La cantidad va como string porque se escribe como texto en el input
         public void ModificarCantidad(int libroId, string cantidad)
         {
             Escribir(By.Id($"Cantidad_{libroId}"), cantidad);
         }
 
-        // FA3: quita un libro del carrito (por su id)
+        // FA3: quita un libro del carrito (botón EliminarLibro_4...)
         public void EliminarLibro(int libroId)
         {
             By buttonEliminar = By.Id($"EliminarLibro_{libroId}");
@@ -86,6 +92,7 @@ namespace AppForSEII.UIT.ReponerLibros
         }
 
         // Paso 5: comprueba los libros seleccionados (título, autor, precio de reposición)
+        // Las cantidades no salen en .Text porque están dentro de un <input>
         public bool CheckListOfLibros(List<string[]> expectedLibros)
         {
             return CheckBodyTable(expectedLibros, tablaReposicion);
@@ -109,7 +116,7 @@ namespace AppForSEII.UIT.ReponerLibros
             Pulsar(buttonConfirmar);
         }
 
-        // FA4: texto de los errores que muestra la página
+        // FA4: texto de los errores que muestra la página (todos juntos, uno por línea)
         public string GetErroresValidacion()
         {
             WaitForBeingVisible(erroresMostrados);
@@ -117,6 +124,7 @@ namespace AppForSEII.UIT.ReponerLibros
         }
 
         // FA5: comprueba que los datos introducidos siguen en el formulario
+        // GetAttribute("value") = lo que hay escrito dentro de un input (.Text no sirve para inputs)
         public bool CheckDatosUsuario(string nombre, string primerApellido, string segundoApellido,
             string telefono, string metodoPago)
         {
@@ -132,6 +140,7 @@ namespace AppForSEII.UIT.ReponerLibros
 
         // Pulsa un botón aunque algo lo tape: lo lleva al centro de la pantalla y,
         // si el clic normal falla, lo pulsa con JavaScript
+        // (IJavaScriptExecutor = ejecutar JavaScript en la página desde la prueba)
         private void Pulsar(By boton)
         {
             WaitForBeingClickable(boton);
