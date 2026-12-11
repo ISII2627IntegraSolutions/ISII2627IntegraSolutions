@@ -5,6 +5,9 @@ using Xunit.Abstractions;
 namespace AppForSEII.UIT.SubastarLibros
 {
     // Page Object de la página Details del CU3 (DetailsSubasta.razor)
+    // Lee el resumen del paso 7: cada By.Id es un id de DetailsSubasta.razor
+    // MODIFICAR: para comprobar un dato nuevo del resumen, se le pone un id en la página y aquí un By con
+    // ese id y un método que compare su .Text con el valor esperado
     public class DetailsSubasta_PO : PageObject
     {
         private By nombreApellidos = By.Id("NombreApellidos");
@@ -46,6 +49,8 @@ namespace AppForSEII.UIT.SubastarLibros
                 _driver.FindElement(precioTotal).Text == precioTotalEsperado;
         }
 
+        // Filas de la tabla LibrosSubastados: título, autor, editorial, puja ("5,00 €") y descripción si la hay
+        // El total va en el pie de la tabla, fuera de las filas, y se comprueba en CheckDatosSubasta
         public bool CheckListOfLibros(List<string[]> expectedLibros)
         {
             return CheckBodyTable(expectedLibros, tablaLibros);

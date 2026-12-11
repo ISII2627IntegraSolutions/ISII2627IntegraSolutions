@@ -12,6 +12,10 @@
 
 <PageTitle>Detalles de la subasta</PageTitle>
 
+@* Resumen final (paso 7). Los id NombreApellidos, Telefono, FechaSubasta, MetodoDePago, LibrosSubastados,
+   SubastaItem_{Id} y PrecioTotal los comprueba DetailsSubasta_PO: un dato nuevo del resumen sería otra
+   fila con su propio id, sacado del SubastaDetailDTO *@
+
 <div class="container">
 
     <h3>Detalles de la subasta</h3>
@@ -90,6 +94,7 @@
 
 @code {
     // El id llega en la URL desde CreateSubasta: /subastas/detailssubasta/{id}
+    // Si la subasta no existe o es de otro usuario, se muestra el aviso ErrorsShown en lugar del resumen
     [Parameter]
     public int SubastaId { get; set; }
 
@@ -133,5 +138,3 @@
         navigation.NavigateTo("/subastas/selectlibrosparasubastar");
     }
 }
-
-

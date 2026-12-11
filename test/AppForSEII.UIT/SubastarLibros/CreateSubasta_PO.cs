@@ -6,6 +6,8 @@ using Xunit.Abstractions;
 namespace AppForSEII.UIT.SubastarLibros
 {
     // Page Object de la página Create del CU3 (CreateSubasta.razor)
+    // Rellena el formulario del paso 5 con los ids de CreateSubasta.razor. Para llegar al Details basta con
+    // RellenarDatosCliente, los datos del método de pago elegido, RellenarPuja de cada libro y ConfirmarSubasta
     public class CreateSubasta_PO : PageObject
     {
         private By inputNombre = By.Id("Nombre");
@@ -56,6 +58,7 @@ namespace AppForSEII.UIT.SubastarLibros
             select.SelectByValue(metodoPago);
         }
 
+        // La fecha se escribe con InputDateInDatePicker (de PageObject), que teclea día, mes y año en el calendario
         public void RellenarDatosVisa(
             string numeroTarjeta, DateTime fechaCaducidad)
         {
@@ -84,6 +87,7 @@ namespace AppForSEII.UIT.SubastarLibros
         }
 
         // Paso 5: precio de puja y descripción (opcional) de un libro
+        // Keys.Tab saca el foco del campo para que la página guarde el valor antes del siguiente paso
         public void RellenarPuja(int libroId, string precioPuja, string descripcion)
         {
             By inputPrecioPuja = By.Id($"PrecioPuja_{libroId}");

@@ -11,11 +11,17 @@
 
 <PageTitle>Subastar libros</PageTitle>
 
+@* Los id de esta página (titulo, editorial, BuscarLibros, TablaLibros, LibroSubastar_{Id}, EliminarLibro_{Id},
+   PujarLibros, NoHayLibros) los usa SelectLibrosParaSubastar_PO en las pruebas funcionales: un elemento
+   nuevo que tenga que tocar una prueba necesita su propio id *@
+
 <div class="container">
 
     <h3>Seleccionar libros para subastar</h3>
 
     @* FA1: filtros por título y editorial *@
+    @* MODIFICAR: un filtro nuevo sería otro input con su id y su variable en @code, que se pasa a
+       GetLibrosParaSubastarAsync (si cambian los parámetros de la API, hay que regenerar el cliente) *@
     <div class="row mb-3">
 
         <div class="col-md-4">
@@ -208,6 +214,7 @@
     }
 
     // Paso 4 → paso 5: pasa al formulario de la subasta (UI del Create)
+    // La lista de pujas vive en SubastaStateContainer (Scoped): por eso se conserva al ir al Create y al volver
     private void PujarLibros()
     {
         if (subastaState.Subasta.SubastaItems.Any())

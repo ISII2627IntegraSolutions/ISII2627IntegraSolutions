@@ -50,6 +50,10 @@ namespace AppForSEII.UT.SubastasController_test
             _context.SaveChanges();
         }
 
+        // MODIFICAR: si el controlador pasa a comprobar el id antes de buscar (y devuelve BadRequest), se añade otra
+        // prueba como esta que llama con ese id y comprueba BadRequestObjectResult y su mensaje; así quedan probados
+        // los dos casos: el id que falla y el que funciona (Found)
+
         // [Fact] = prueba única, sin casos distintos
         [Fact]
         public async Task GetDetailsForSubasta_NotFound_test()
@@ -63,6 +67,9 @@ namespace AppForSEII.UT.SubastasController_test
             var result = await controller.GetDetailsForSubasta(0);
 
             // Assert: tiene que devolver 404 (NotFoundResult)
+            // MODIFICAR: si el 404 lleva mensaje (NotFound("...")), aquí NotFoundResult pasa a NotFoundObjectResult:
+            // se guarda en una variable y se compara su .Value con el mensaje esperado con Assert.Equal (escrito igual
+            // que en el controlador, con el id 0 que se pasa en el Act)
             Assert.IsType<NotFoundResult>(result);
         }
 
@@ -84,6 +91,7 @@ namespace AppForSEII.UT.SubastasController_test
             var expectedSubasta = new SubastaDetailDTO(1, new DateTime(2026, 11, 1), "lucia@uclm.es", "Lucía", "García López", "612345671", "PayPal", expectedItems);
 
             // Act
+            // El id 1 existe porque es la única subasta que se crea en el constructor
             var result = await controller.GetDetailsForSubasta(1);
 
             // Assert: 200 (OkObjectResult) con un SubastaDetailDTO igual al esperado (usa su Equals)
