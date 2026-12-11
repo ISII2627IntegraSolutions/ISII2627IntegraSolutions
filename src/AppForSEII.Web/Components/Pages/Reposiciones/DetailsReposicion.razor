@@ -1,3 +1,8 @@
+@* UI DEL DETAILS del CU2 Reponer libros (paso 7): recibo de una reposición ya guardada *@
+@* Llama a la API: GET /api/Reposiciones/GetDetailsForReposicion?id=... (ReposicionesController) *@
+@* Se llega desde el Create después del POST; la prueba UC2_01 comprueba sus datos (DetailsReposicion_PO) *@
+
+@* {Id:int} = parámetro de la URL; se guarda en la propiedad Id de @code (p. ej. /reposiciones/detailsreposicion/5) *@
 @page "/reposiciones/detailsreposicion/{Id:int}"
 
 @using AppForSEII.Web.API
@@ -13,6 +18,7 @@
 
     <h3>Recibo de la reposición</h3>
 
+    @* Si no existe o es de otro usuario, solo se enseña el mensaje de error *@
     @if (reposicion == null)
     {
         <p id="ErrorsShown">@error</p>
@@ -36,7 +42,7 @@
         </table>
 
         @* Paso 7: datos de la reposición *@
-        @* MODIFICAR: un dato nuevo del ReposicionDetailDTO se enseña con otra fila <tr> aquí *@
+        @* MODIFICAR: un dato nuevo del ReposicionDetailDTO se enseña con otra fila <tr> aquí (y en DetailsReposicion_PO) *@
         <h4>Datos de la reposición</h4>
 
         <table class="table table-borderless table-sm">
@@ -48,6 +54,7 @@
                 <th>Método de pago</th>
                 <td id="MetodoDePago">@reposicion.MetodoDePago</td>
             </tr>
+            @* El comentario es opcional: solo se enseña si hay *@
             @if (!string.IsNullOrWhiteSpace(reposicion.Comentario))
             {
                 <tr>
@@ -80,6 +87,7 @@
                     </tr>
                 }
             </tbody>
+            @* tfoot = pie de la tabla; el PrecioTotal lo calcula el propio DTO *@
             <tfoot>
                 <tr>
                     <th scope="row" colspan="3" class="text-end">Precio total</th>
@@ -93,18 +101,23 @@
 
 @code {
     // Id de la reposición, viene en la URL: /reposiciones/detailsreposicion/5
+    // [Parameter] = Blazor lo rellena solo con el valor de la URL
     [Parameter]
     public int Id { get; set; }
 
+    // Resumen que devuelve la API (null si no existe o no es del usuario)
     private ReposicionDetailDTO? reposicion;
     private string error = "";
 
     // Usuario conectado (lo da Blazor)
+    // [CascadingParameter] = valor que Blazor pasa automáticamente a todas las páginas
     [CascadingParameter]
     private Task<AuthenticationState>? authenticationState { get; set; }
 
+    // Se ejecuta al abrir la página
     protected override async Task OnInitializedAsync()
     {
+        // 1) Se saca el UserName del usuario conectado
         string userName = "";
 
         if (authenticationState is not null)
@@ -114,6 +127,7 @@
                 userName = authState.User.Identity.Name ?? "";
         }
 
+        // 2) Se pide la reposición a la API (si da 404 o no conecta, se queda en null)
         try
         {
             reposicion = await apiclient.GetDetailsForReposicionAsync(Id);
@@ -127,7 +141,7 @@
             reposicion = null;
         }
 
-        // Solo el usuario que hizo la reposición puede ver su recibo
+        // 3) Solo el usuario que hizo la reposición puede ver su recibo
         if (reposicion == null || reposicion.CustomerUserName != userName)
         {
             reposicion = null;

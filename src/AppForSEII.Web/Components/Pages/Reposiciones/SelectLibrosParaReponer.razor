@@ -1,7 +1,15 @@
+@* UI DEL SELECT del CU2 Reponer libros (pasos 1 a 4, FA0, FA1, FA2 y FA3) *@
+@* Lista los libros sin stock, deja filtrarlos, añadirlos al carrito y pasar al Create *@
+@* Llama a la API: GET /api/Libro/GetLibrosParaReponer (LibroController) *@
+@* La prueba: test/AppForSEII.UIT/ReponerLibros (SelectLibrosParaReponer_PO + CUReponerLibros_UIT) *@
+
+@* @page = URL de la página; el enlace "Reponer libros" del NavMenu lleva aquí *@
 @page "/reposiciones/selectlibrosparareponer"
 
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
+@* @inject = Blazor nos da estos objetos solo (inyección de dependencias) *@
+@* apiclient = cliente generado para llamar a la API; reposicionState = el carrito; navigation = cambiar de página *@
 @inject AppForSEIIAPIClient apiclient
 @inject ReposicionStateContainer reposicionState
 @inject NavigationManager navigation
@@ -15,7 +23,9 @@
 
     <h3>Seleccionar libros para reponer</h3>
 
-    @* FA1: filtros por autor y género *@
+     @* FA1: filtros por autor y género *@
+    @* @bind = enlaza el input con la variable de @code en los dos sentidos (se actualiza al salir del campo) *@
+    @* Los id (autor, genero, BuscarLibros...) los usan las pruebas de Selenium para encontrar los elementos *@
     @* MODIFICAR: un filtro nuevo sería otro input aquí, su variable en @code y pasarlo en GetLibrosParaReponerAsync *@
     <div class="row mb-3">
 
@@ -29,6 +39,7 @@
             <input type="text" class="form-control" id="genero" placeholder="Introduce un género" @bind="genero" />
         </div>
 
+         @* @onclick = método de @code que se ejecuta al pulsar el botón *@
         <div class="col-md-4 d-flex align-items-end gap-2">
             <button class="btn btn-primary" id="BuscarLibros" @onclick="BuscarLibros">
                 Buscar
@@ -46,6 +57,7 @@
         <div class="col-md-8">
             <h4>Libros para reponer</h4>
 
+             @* Se enseña una sola de estas 4 cosas: error, cargando, aviso de lista vacía o la tabla *@
             @if (mensajeError != null)
             {
                 <div class="alert alert-danger" id="ErrorsShown">
@@ -54,11 +66,13 @@
             }
             else if (libros == null)
             {
+                 @* Mientras la API responde, libros vale null *@
                 <p>Cargando libros...</p>
             }
             else if (!libros.Any())
             {
                 @* FA0: no hay libros para reponer (o ninguno cumple los filtros) *@
+                @* El texto cambia según haya filtros o no; las pruebas UC2_02 y UC2_06 comprueban estos mensajes *@
                 <div class="alert alert-warning" id="NoHayLibros">
                     @if (string.IsNullOrWhiteSpace(autor) && string.IsNullOrWhiteSpace(genero))
                     {
@@ -73,6 +87,7 @@
             else
             {
                 @* MODIFICAR: para mostrar otra columna, se añade un <th> aquí y su <td> en el foreach *@
+                @* (y en las pruebas, el dato nuevo en los string[] de expectedLibros, en el mismo orden) *@
                 <table class="table table-striped table-hover" id="TablaLibros">
                     <thead>
                         <tr>
@@ -85,16 +100,21 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @* Una fila por cada libro que ha devuelto la API *@
                         @foreach (var libro in libros)
                         {
                             <tr>
                                 <td>@libro.Titulo</td>
                                 <td>@libro.Autor</td>
                                 <td>@libro.Genero</td>
+                                @* ToString("dd/MM/yyyy") = formato de fecha; ToString("F2") = 2 decimales *@
                                 <td>@libro.FechaLanzamiento.ToString("dd/MM/yyyy")</td>
                                 <td>@libro.PrecioReposicion.ToString("F2") €</td>
                                 <td>
                                     @* Paso 3: añadir el libro al carrito de reposición *@
+                                    @* id = LibroReponer_4, LibroReponer_6... (con el Id del libro) *@
+                                    @* disabled si el libro ya está en el carrito, para no añadirlo dos veces *@
+                                    @* () => AnadirLibro(libro) = lambda para pasarle el libro de esta fila *@
                                     <button class="btn btn-success" id="@($"LibroReponer_{libro.Id}")"
                                             disabled="@reposicionState.Reposicion.ReposicionItems.Any(ri => ri.LibroId == libro.Id)"
                                             @onclick="() => AnadirLibro(libro)">
@@ -109,6 +129,7 @@
         </div>
 
         @* Paso 3: carrito de reposición con el precio total *@
+        @* Los datos salen del StateContainer, así que siguen ahí si el usuario vuelve desde el Create (FA5) *@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-body">
@@ -139,6 +160,7 @@
                         }
                     }
 
+                    @* Precio total calculado por el StateContainer *@
                     <h5 id="PrecioTotal">Total: @reposicionState.PrecioTotal.ToString("F2") €</h5>
                 </div>
             </div>
@@ -159,17 +181,20 @@
 
 </div>
 
+@* @code = la parte C# de la página: variables y métodos que usa el HTML de arriba *@
 @code {
 
     // Libros que devuelve la API (null mientras se cargan)
+    // ICollection porque es lo que devuelve el cliente generado
     private ICollection<LibroParaReponerDTO>? libros;
 
     // Valores de los filtros (FA1)
     private string? autor;
     private string? genero;
+    // Mensaje si falla la llamada a la API (null = no hay error)
     private string? mensajeError;
 
-    // Al abrir la página se cargan todos los libros sin filtros
+     // OnInitializedAsync = se ejecuta una vez al abrir la página: carga todos los libros sin filtros
     protected override async Task OnInitializedAsync()
     {
         await BuscarLibros();
@@ -182,32 +207,36 @@
 
         try
         {
+             // Si el filtro está vacío se manda null; si no, sin espacios (Trim)
+            // ? : = operador ternario (si se cumple la condición, lo primero; si no, lo segundo)
             libros = await apiclient.GetLibrosParaReponerAsync(
                 string.IsNullOrWhiteSpace(autor) ? null : autor.Trim(),
                 string.IsNullOrWhiteSpace(genero) ? null : genero.Trim());
         }
+        // ApiException = la API ha contestado con un error (400, 404, 500...)
         catch (ApiException)
         {
             libros = new List<LibroParaReponerDTO>();
             mensajeError = "Error al obtener los libros para reponer.";
         }
+        // HttpRequestException = no se ha podido conectar (la API no está arrancada)
         catch (HttpRequestException)
         {
             libros = new List<LibroParaReponerDTO>();
             mensajeError = "No se ha podido conectar con la API.";
         }
     }
-
+    // Paso 3: el StateContainer se encarga de añadirlo
     private void AnadirLibro(LibroParaReponerDTO libro)
     {
         reposicionState.AddLibroAReposicion(libro);
     }
-
+    // FA3
     private void EliminarLibro(ReposicionItemDTO item)
     {
         reposicionState.EliminarLibroDeReposicion(item);
     }
-
+    // Borra los dos filtros y vuelve a cargar todos los libros
     private async Task LimpiarFiltros()
     {
         autor = null;
@@ -215,7 +244,8 @@
         await BuscarLibros();
     }
 
-    // Paso 4 → paso 5: pasa al formulario de la reposición (UI del Create)
+      // Paso 4 → paso 5: pasa al formulario de la reposición (UI del Create)
+    // NavigateTo = cambia de página sin perder el StateContainer
     private void ReponerLibros()
     {
         if (reposicionState.Reposicion.ReposicionItems.Any())

@@ -81,6 +81,7 @@ string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIC
 builder.Services.AddScoped<AppForSEIIAPIClient>(sp =>new AppForSEIIAPIClient(URI2API, new HttpClient()));
 builder.Services.AddScoped<SubastaStateContainer>();
 builder.Services.AddScoped<CompraStateContainer>();
+// CU2 Reponer libros: el carrito de reposición (Scoped = uno por cada usuario conectado)
 builder.Services.AddScoped<ReposicionStateContainer>();
 
 var app = builder.Build();
