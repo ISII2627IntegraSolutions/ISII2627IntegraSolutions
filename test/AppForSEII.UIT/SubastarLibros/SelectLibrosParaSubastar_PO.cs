@@ -5,6 +5,10 @@ using Xunit.Abstractions;
 namespace AppForSEII.UIT.SubastarLibros
 {
     // Page Object de la página Select del CU3 (SelectLibrosParaSubastar.razor)
+    // Agrupa lo que una prueba puede hacer en esta página. Cada By.Id("...") es el id de un elemento de
+    // SelectLibrosParaSubastar.razor: si un id cambia en la página, hay que cambiarlo también aquí
+    // MODIFICAR: una acción nueva es un By con el id del elemento y un método que primero espere
+    // (WaitForBeingVisible / WaitForBeingClickable) y después haga Click, SendKeys o lea su .Text
     public class SelectLibrosParaSubastar_PO : PageObject
     {
         private By inputTitulo = By.Id("titulo");
@@ -22,6 +26,8 @@ namespace AppForSEII.UIT.SubastarLibros
         }
 
         // FA1: escribe los filtros y pulsa Buscar
+        // Escribe siempre los dos filtros: pasar "" deja ese filtro vacío. Para cambiar uno sin tocar el otro
+        // haría falta un método aparte que limpie y escriba solo ese input antes de pulsar Buscar
         public void BuscarLibros(string titulo, string editorial)
         {
              // Se espera a que termine la carga inicial de libros antes de filtrar
@@ -46,6 +52,8 @@ namespace AppForSEII.UIT.SubastarLibros
             _driver.FindElement(buttonLimpiarFiltros).Click();
         }
 
+        // Compara fila a fila la tabla TablaLibros: cada string[] es una fila con sus columnas en el orden de la
+        // página (título, editorial, autor, tipo de libro); basta con que la fila empiece por ese texto
         public bool CheckListOfLibros(List<string[]> expectedLibros)
         {
             return CheckBodyTable(expectedLibros, tablaLibros);
@@ -61,6 +69,7 @@ namespace AppForSEII.UIT.SubastarLibros
         }
 
         // FA3: quita un libro de la lista de pujas
+        // Este botón está en la lista de pujas de la derecha, no en la tabla de libros
         public void EliminarLibro(int libroId)
         {
             By buttonEliminar = By.Id($"EliminarLibro_{libroId}");

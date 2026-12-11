@@ -33,6 +33,9 @@ namespace AppForSEII.API.Controllers
         [ProducesResponseType((int)HttpStatusCode.NotFound)]
         public async Task<ActionResult> GetDetailsForSubasta(int id)
         {
+            // MODIFICAR: si el id tiene que cumplir algo antes de buscar (p. ej. ser mayor que 0), sería un if aquí
+            // que devuelve BadRequest($"...{id}...") antes de consultar, con su [ProducesResponseType] de BadRequest
+
             // Busca la subasta en la tabla Subastas
             var subasta = await _context.Subastas
                 // Solo la subasta con ese id
@@ -75,6 +78,9 @@ namespace AppForSEII.API.Controllers
                 .FirstOrDefaultAsync();
 
             // Si no existe: se apunta en el log y se devuelve 404 Not Found
+            // MODIFICAR: para que el 404 lleve un mensaje (p. ej. con el id) se escribe NotFound($"...{id}...")
+            // (el $ permite meter {id} dentro del texto). Con mensaje, el resultado pasa de NotFoundResult a
+            // NotFoundObjectResult, así que su prueba también cambia
             if (subasta == null)
             {
                 _logger.LogError($"Error: no existe una subasta con id {id}.");
@@ -171,6 +177,11 @@ namespace AppForSEII.API.Controllers
                     break;
             }
 
+            // MODIFICAR: una validación nueva de un dato del cliente (Nombre, Apellidos, Telefono...) va aquí, como un
+            // if que describe cuándo el dato es incorrecto y dentro su AddModelError("Campo", "mensaje"); el if de abajo
+            // ya devuelve el 400. Para textos: Contains, StartsWith, EndsWith, Equals y Length (sin paréntesis);
+            // un ! delante significa "no cumple"
+
             // Si se ha apuntado algún error: 400 Bad Request con la lista de errores
             if (!ModelState.IsValid)
             {
@@ -217,6 +228,8 @@ namespace AppForSEII.API.Controllers
                     ModelState.AddModelError("SubastaItems", $"La puja por '{libro.Titulo}' debe ser como mínimo 1.");
                 }
                 // MODIFICAR: una comprobación nueva por libro (p. ej. una puja máxima) sería otro "else if" aquí
+                // Descripcion es opcional y puede llegar null: hay que comprobar item.Descripcion != null antes de usar
+                // Contains o Length sobre ella
             }
 
             // Si algún libro ha fallado: 400 Bad Request con los errores

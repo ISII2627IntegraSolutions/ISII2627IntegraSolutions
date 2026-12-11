@@ -12,6 +12,10 @@
 
 <PageTitle>Crear subasta</PageTitle>
 
+@* Formulario del paso 5. Los id (Nombre, Apellidos, Telefono, MetodoDePago, PrecioPuja_{Id}, Descripcion_{Id},
+   ModificarLibros, ConfirmarSubasta, ErrorsShown) los usa CreateSubasta_PO; los mensajes de error que
+   comprueban las pruebas son los textos de ConfirmarSubasta, en @code *@
+
 <div class="container">
 
     <h3>Datos de la subasta</h3>
@@ -162,6 +166,8 @@
         var subasta = subastaState.Subasta;
 
         // FA5: campos obligatorios
+        // MODIFICAR: una validación nueva en la página sería otro if que añade su mensaje a errores;
+        // su prueba funcional comprobaría ese texto con GetErrores de CreateSubasta_PO
         if (string.IsNullOrWhiteSpace(subasta.Nombre))
             errores.Add("El nombre es obligatorio.");
         if (string.IsNullOrWhiteSpace(subasta.Apellidos))

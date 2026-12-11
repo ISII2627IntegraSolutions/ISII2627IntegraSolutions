@@ -99,6 +99,10 @@ namespace AppForSEII.UT.SubastasController_test
                 new List<SubastaItemDTO> { new SubastaItemDTO(1, "Cien años de soledad", "Gabriel García Márquez", "Alfaguara", 0, null) });
             pujaIncorrecta.TelefonoPayPal = "612345671";
 
+            // MODIFICAR: un caso nuevo es otro SubastaForCreateDTO como los de arriba, con todo válido salvo el dato que
+            // rompe la validación nueva (si el pago es PayPal, también con TelefonoPayPal), y después su fila abajo con el
+            // mensaje exacto. Tiene que provocar solo ese error, porque la prueba compara el primer mensaje que devuelve
+
             // Cada fila: los datos que se mandan y el mensaje que tiene que devolver el controlador
             var allTests = new List<object[]>
             {
@@ -154,6 +158,8 @@ namespace AppForSEII.UT.SubastasController_test
             };
             var subastaForCreate = new SubastaForCreateDTO("lucia@uclm.es", "Lucía", "García López", "612345671", "PayPal", items);
             subastaForCreate.TelefonoPayPal = "612345671";
+            // MODIFICAR: si una validación nueva hiciera incorrectos estos datos (nombre, apellidos, teléfono...), se
+            // cambian aquí y en expectedSubasta para que el caso correcto siga devolviendo 201
 
             // Resumen esperado: Id 1 porque es la primera subasta de la base de datos en memoria
             var expectedSubasta = new SubastaDetailDTO(1, DateTime.Today, "lucia@uclm.es", "Lucía", "García López", "612345671", "PayPal", items);

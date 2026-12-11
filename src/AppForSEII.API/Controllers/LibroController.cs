@@ -183,6 +183,11 @@ namespace AppForSEII.API.Controllers
             string? titulo,
             string? editorial)
         {
+            // MODIFICAR: si un filtro tiene que cumplir una condición (p. ej. un título de al menos 3 caracteres),
+            // se comprueba aquí, antes de consultar: if (condición incorrecta) { LogError; return BadRequest("mensaje"); }
+            // Es el mismo esquema que el precio negativo de GetLibrosParaComprar (arriba). Como titulo puede ser null,
+            // se comprueba antes (titulo != null && ...), y al devolver 400 se añade su [ProducesResponseType] de BadRequest
+
             // Consultamos los libros de la base de datos.
             var libros = await _context.Libros
 
@@ -202,11 +207,13 @@ namespace AppForSEII.API.Controllers
 
                     // Si se introduce una editorial, debe coincidir.
                     // Si editorial es null, no aplicamos este filtro.
+                    // Equals = la editorial tiene que ser exactamente esa; con Contains (como el título) valdría una parte
                     // MODIFICAR: aquí iría la condición del filtro nuevo, p. ej. && (l.Autor.Contains(autor) || autor == null)
                     && (l.Editorial.Nombre.Equals(editorial)
                         || editorial == null))
 
                 // Ordenamos los resultados alfabéticamente.
+                // MODIFICAR: otro orden sería OrderBy(l => l.Autor), o OrderByDescending para el orden inverso
                 .OrderBy(l => l.Titulo)
 
                 // Convertimos cada entidad Libro en un DTO.

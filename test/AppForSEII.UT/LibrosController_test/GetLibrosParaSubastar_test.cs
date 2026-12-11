@@ -37,6 +37,9 @@ namespace AppForSEII.UT.LibroController_test
             libro3.Editorial = alfaguara;
             libro3.Genero = genero;
 
+            // MODIFICAR: si un caso nuevo necesita otro libro (p. ej. para un filtro nuevo), se crea igual que estos
+            // (constructor, Id, TipoLibro, Editorial y Genero) y se añade también en el AddRange de abajo
+
             // Se añaden al contexto y se guardan en la base de datos en memoria
             _context.Generos.Add(genero);
             _context.Editoriales.AddRange(alfaguara, salamandra);
@@ -53,6 +56,9 @@ namespace AppForSEII.UT.LibroController_test
             var libroDTO1 = new LibroParaSubastarDTO(1, "Cien años de soledad", "Alfaguara", "Gabriel García Márquez", "Tapa dura");
             var libroDTO2 = new LibroParaSubastarDTO(2, "El nombre del viento", "Salamandra", "Patrick Rothfuss", "Tapa blanda");
 
+            // Cada fila lleva los valores en el orden de los parámetros del método de prueba (titulo, editorial, lista)
+            // La lista esperada va en el mismo orden que la devuelve el controlador (por título); si se añade un
+            // parámetro al método, cada fila necesita un valor más en su sitio
             var allTests = new List<object?[]>
             {
                 // Sin filtros: todos los libros con stock, ordenados por título
@@ -67,6 +73,10 @@ namespace AppForSEII.UT.LibroController_test
 
             return allTests;
         }
+
+        // MODIFICAR: si el select pasa a devolver un BadRequest con un filtro incorrecto, ese caso no cabe en este
+        // Theory (aquí siempre se espera un 200): va en una prueba aparte que llama al método con el filtro malo y
+        // comprueba Assert.IsType<BadRequestObjectResult>(result) y que su .Value sea igual al mensaje esperado
 
         // [Theory] = la misma prueba se repite con cada caso de MemberData
         [Theory]
