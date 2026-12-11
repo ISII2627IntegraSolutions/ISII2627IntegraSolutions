@@ -1,3 +1,6 @@
+@* UI DEL CREATE del CU1 Comprar libros (pasos 5-6, FA3, FA4, FA5): datos del comprador, cantidades y confirmación *@
+@* Llama a la API: POST /api/Compras/CreateCompra (ComprasController) con el CompraForCreateDTO de CompraStateContainer *@
+@* Su PageObject es test/AppForSEII.UIT/ComprarLibros/CreateCompra_PO.cs *@
 @page "/compras/createcompra"
 
 @using AppForSEII.Web.API
@@ -12,6 +15,7 @@
 @inject NavigationManager navigation
 
 
+@* OJO: estas tres líneas repiten el [Authorize] y los @inject de arriba. Sobran, pero no cambian lo que hace la página *@
 @attribute [Authorize]
 
 @inject AppForSEIIAPIClient apiclient
@@ -24,10 +28,16 @@
 
     <h3>Comprar libros</h3>
 
+    @* EditForm = formulario de Blazor. Model="compra" = el objeto que rellena (la compra del carrito). *@
+    @* OnValidSubmit = solo llama a ValidarCompra() si se cumplen todas las DataAnnotations del DTO *@
+    @* (Required, StringLength, Range...). Si alguna falla, no se llama y los errores salen en el ValidationSummary *@
     <EditForm Model="compra" OnValidSubmit="ValidarCompra">
+        @* DataAnnotationsValidator activa la validación con los atributos del DTO *@
         <DataAnnotationsValidator />
+        @* ValidationSummary pinta la lista de errores (clase "validation-errors"; la lee GetErroresValidacion) *@
         <ValidationSummary />
 
+        @* Alerta con los errores que encuentra ValidarCompra() o que devuelve la API (la lee GetMensajeError) *@
         @if (!string.IsNullOrEmpty(mensajeError))
         {
             <div class="alert alert-danger" id="MensajeError">
@@ -36,8 +46,10 @@
         }
 
 
-        
+
         @* Datos del comprador *@
+        @* Paso 5: datos obligatorios. @bind-Value une cada campo con una propiedad de compra *@
+        @* MODIFICAR: para un campo nuevo, copia uno de estos bloques, ponle un id y únelo a una propiedad del DTO *@
         <h4>Datos del comprador</h4>
 
         <div class="row g-2">
@@ -79,6 +91,9 @@
         <div class="row g-2">
             <div class="col-md-6">
                 <div class="form-floating mb-3">
+                    @* Método de pago: el value de cada opción es lo que llega a la API y lo que elige SelectByValue en la prueba *@
+                    @* MODIFICAR: un método de pago nuevo necesita su <option>, su bloque @if de abajo, su caso en ValidarCompra() *@
+                    @* y estar permitido en la API (RegularExpression de MetodoDePago en CompraForCreateDTO) *@
                     <InputSelect @bind-Value="compra.MetodoDePago" class="form-select" id="MetodoDePago">
                         <option value="">Selecciona un método de pago</option>
                         <option value="Visa">Visa</option>
@@ -92,6 +107,7 @@
 
             <div class="col-md-6">
                 <div class="form-floating mb-3">
+                    @* Código de descuento opcional. Se une a la propiedad CodigoDescuento de @code, que convierte "" en null *@
                     <InputText @bind-Value="CodigoDescuento" class="form-control" id="CodigoDescuento"
                                placeholder="Código de descuento" />
                     <label for="CodigoDescuento">
@@ -103,6 +119,7 @@
 
 
         @* Datos adicionales del método de pago *@
+        @* Solo se pinta el bloque del método elegido: si cambias el método, los otros campos desaparecen de la página *@
 
         @if (compra.MetodoDePago == "Visa")
         {
@@ -142,8 +159,9 @@
 
 
 
-        
+
         @* Libros seleccionados *@
+        @* Paso 5: tabla con los libros del carrito. Orden de columnas para CheckListOfLibros: Título, Género, Editorial, Precio *@
         <h4>Libros seleccionados</h4>
 
         <table class="table" id="LibrosSeleccionados">
@@ -167,11 +185,14 @@
                         <td>@item.Editorial</td>
                         <td>@item.PrecioCompra.ToString("F2") €</td>
 
+                        @* Cantidad obligatoria (FA4). id Cantidad_{Id}. @bind-Value:after = al cambiarla, llama a ActualizarPrecioTotal *@
+                        @* min="2" solo afecta a las flechas del navegador; el límite de verdad es el Range del DTO *@
                         <td>
                             <InputNumber class="form-control" id="@($"Cantidad_{item.LibroId}")" min="2"
                                          @bind-Value="item.Cantidad" @bind-Value:after="ActualizarPrecioTotal" />
                         </td>
 
+                        @* FA3: eliminar el libro. type="button" para que NO envíe el formulario *@
                         <td>
                             <button type="button" class="btn btn-danger" id="@($"EliminarLibro_{item.LibroId}")"
                                     @onclick="() => EliminarLibro(item)">
@@ -182,6 +203,7 @@
                 }
             </tbody>
 
+            @* Pie de la tabla con el total (id="PrecioTotal", texto "23,80 €") *@
             <tfoot>
                 <tr>
                     <th colspan="5" class="text-end">
@@ -194,16 +216,18 @@
             </tfoot>
         </table>
 
-        
+
         @* Botones de acción *@
         <div class="row mt-3">
             <div class="col">
+                @* FA5: volver al Select. type="button" para que no valide ni envíe el formulario *@
                 <button type="button" class="btn btn-secondary" id="ModificarLibros" @onclick="ModificarLibros">
                     Modificar libros seleccionados
                 </button>
             </div>
 
             <div class="col text-end">
+                @* Paso 6: type="submit" = envía el EditForm (valida y, si todo va bien, llama a ValidarCompra) *@
                 <button type="submit" class="btn btn-primary" id="ConfirmarCompra"
                         disabled="@(!compra.CompraItems.Any())">
                     Confirmar compra
@@ -215,6 +239,8 @@
     </EditForm>
 
     @* Diálogo de confirmación de compra *@
+    @* Se pinta solo cuando DialogIsOpen es true (lo pone OpenDialog). Componente en Components/Shared/Dialog.razor *@
+    @* Al pulsar OK o Cancelar, llama a OnDialogClose(true/false). MODIFICAR: si cambias Message, cambia CheckDialogoConfirmacion *@
 
     @if (DialogIsOpen)
     {
@@ -228,11 +254,16 @@
 
 
 @code {
+    // compra = atajo a la compra del carrito compartido. Todo lo que se escribe en el
+    // formulario se guarda directamente en CompraStateContainer (por eso no se pierde en el FA5)
     private CompraForCreateDTO compra => compraState.Compra;
+    // Datos del usuario conectado (lo da Blazor)
     [CascadingParameter]
     private Task<AuthenticationState>? authenticationState { get; set; }
     private string? mensajeError;
 
+    // Propiedad intermedia para el código de descuento: si se deja vacío, guarda null en vez de "".
+    // Así la API no lo valida (un "" fallaría el mínimo de 5 caracteres) y el Detail no pinta la fila.
     private string? CodigoDescuento
     {
         get => compra.CodigoDescuento;
@@ -240,9 +271,12 @@
         set => compra.CodigoDescuento =
             string.IsNullOrWhiteSpace(value) ? null : value;
     }
+    // true = se muestra el diálogo de confirmación
     private bool DialogIsOpen;
 
 
+    // Al abrir la página: guarda en la compra el email del usuario conectado (CustomerUserName).
+    // Luego el Detail comprueba que la compra es de ese usuario.
     protected override async Task OnInitializedAsync()
     {
         if (authenticationState is not null)
@@ -258,21 +292,31 @@
         }
     }
 
+    // Se llama al cambiar una cantidad (@bind-Value:after)
     private void ActualizarPrecioTotal()
     {
         compraState.CalcularPrecioTotal();
     }
 
+    // FA3: quita el libro del carrito; el total se recalcula dentro de EliminarLibroDeCompra
     private void EliminarLibro(CompraItemDTO item)
     {
         compraState.EliminarLibroDeCompra(item);
     }
 
+    // FA5: vuelve al Select sin borrar nada
     private void ModificarLibros()
     {
         navigation.NavigateTo("/compras/selectlibrosparacomprar");
     }
 
+    // Paso 6 / FA4: comprobaciones a mano. Solo se llega aquí si las DataAnnotations ya han pasado,
+    // así que las primeras comprobaciones solo saltan en casos raros (p. ej. un nombre escrito solo
+    // con espacios); las que sí cuentan son las de los datos del método de pago (tarjeta, caducidad,
+    // correo, teléfono de PayPal), que las DataAnnotations no exigen.
+    // Cada error se guarda en mensajeError (se ve en la alerta id="MensajeError") y "return" corta.
+    // MODIFICAR: una regla nueva del examen (p. ej. "máximo 5 libros" o "la dirección debe tener número")
+    // se añade aquí como otro if con su mensaje y return, ANTES de OpenDialog().
     private void ValidarCompra()
     {
         mensajeError = null;
@@ -319,8 +363,9 @@
             string.IsNullOrWhiteSpace(compra.CodigoDescuento)
             ? null
             : compra.CodigoDescuento;
-        
 
+
+        // Datos extra obligatorios según el método de pago
         if (compra.MetodoDePago == "Visa")
         {
             if (string.IsNullOrWhiteSpace(compra.NumeroTarjeta))
@@ -329,6 +374,7 @@
                 return;
             }
 
+            // La tarjeta no puede estar caducada
             if (!compra.FechaCaducidad.HasValue ||
                 compra.FechaCaducidad.Value.Date < DateTime.Today)
             {
@@ -354,6 +400,7 @@
         }
 
 
+        // Todo correcto: recalcula el total por si acaso y abre el diálogo de confirmación
         compraState.CalcularPrecioTotal();
         OpenDialog();
     }
@@ -363,7 +410,9 @@
         DialogIsOpen = true;
     }
 
-    
+
+    // Se llama al cerrar el diálogo. isOk = true si se pulsó OK (Button_DialogOK).
+    // Hace el POST a la API; si va bien, vacía el carrito y navega al Detail con el Id de la compra creada.
     private async Task OnDialogClose(bool isOk)
     {
         DialogIsOpen = false;
@@ -374,25 +423,32 @@
             {
                 try
                 {
+                    // POST a la API. Devuelve la compra guardada (con su Id)
                     ComprasDetailDTO compraRealizada =
                         await apiclient.CreateCompraAsync(compra);
 
+                    // Deja el carrito vacío para la próxima compra
                     compraState.CompraProcesada();
 
+                    // Paso 7: va al Detail pasando el Id por la URL (?CompraID=...)
                     navigation.NavigateTo(
                         $"/compras/detailcompra?CompraID={compraRealizada.Id}");
                 }
-                
+
+                // La API rechazó los datos (400 con errores de validación, p. ej. "No hay stock suficiente de ..."):
+                // se juntan todos los mensajes en mensajeError
                 catch (ApiException<ValidationProblemDetails> ex)
                 {
                     mensajeError = string.Join(" ",
                         ex.Result.Errors.SelectMany(e => e.Value));
                 }
+                // Otro error de la API (p. ej. 409 si falla al guardar en la base de datos): se enseña el código
                 catch (ApiException ex)
                 {
                     mensajeError = $"Error al realizar la compra: {ex.StatusCode}";
                 }
 
+                // La API no está arrancada o no responde
                 catch (HttpRequestException)
                 {
                     mensajeError = "No se ha podido conectar con la API.";
