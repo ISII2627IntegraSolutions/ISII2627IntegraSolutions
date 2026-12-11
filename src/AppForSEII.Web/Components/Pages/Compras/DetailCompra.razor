@@ -1,9 +1,14 @@
+@* UI DEL DETAIL del CU1 Comprar libros (paso 7): resumen de una compra ya guardada *@
+@* Llama a la API: GET /api/Compras/GetDetailsForCompras?id=... (ComprasController) *@
+@* Se llega desde el Create después del POST, con la URL /compras/detailcompra?CompraID=5 *@
+@* Su PageObject es test/AppForSEII.UIT/ComprarLibros/DetailCompra_PO.cs (la prueba UC1_01_02_03_FB lo comprueba) *@
 @page "/compras/detailcompra"
 
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 
+@* Precondición: solo un usuario conectado puede verla *@
 @attribute [Authorize]
 
 @inject AppForSEIIAPIClient apiclient
@@ -16,18 +21,22 @@
 
     <h3>Detalles de la compra</h3>
 
+    @* Si no existe o es de otro usuario, solo se enseña el mensaje de error *@
     @if (compra == null)
     {
         <p>@error</p>
     }
-    
+
     else
     {
+        @* Paso 7: datos del comprador. Cada <td> tiene id para que la prueba lea su texto *@
+        @* MODIFICAR: para enseñar un dato nuevo, añade un <tr> con <th> y un <td id="..."> (el dato tiene que venir en ComprasDetailDTO) *@
         <h4>Datos del comprador</h4>
 
         <table class="table table-borderless table-sm">
             <tr>
                 <th>Nombre y apellidos</th>
+                @* Nombre y apellidos van en la misma celda, separados por un espacio *@
                 <td id="NombreApellidos">
                     @compra.NombreComprador @compra.ApellidoComprador
                 </td>
@@ -48,6 +57,7 @@
             </tr>
         </table>
 
+        @* Paso 7: datos de la compra *@
         <h4>Datos de la compra</h4>
 
         <table class="table table-borderless table-sm">
@@ -65,6 +75,7 @@
                 </td>
             </tr>
 
+            @* La fila del código de descuento solo existe si la compra tiene código (CheckCodigoDescuento lo tiene en cuenta) *@
             @if (!string.IsNullOrWhiteSpace(compra.CodigoDescuento))
             {
                 <tr>
@@ -77,6 +88,8 @@
 
         </table>
 
+@* Paso 7: libros comprados. Orden de columnas para CheckListOfLibros: Título, Género, Editorial, Precio, Cantidad *@
+@* MODIFICAR: si añades una columna, pon su <th> y su <td> en la misma posición y cambia los string[] esperados de la prueba *@
 <h4>Libros comprados</h4>
 
 <table class="table" id="LibrosComprados">
@@ -103,6 +116,7 @@
         }
     </tbody>
 
+    @* Total de la compra (id="PrecioTotal", texto "63,70 €"); lo comprueba CheckDatosCompra *@
     <tfoot>
         <tr>
             <th scope="row" colspan="4" class="text-end">
@@ -124,20 +138,24 @@
 
 
 @code {
+    // Id de la compra. [SupplyParameterFromQuery] = lo lee de la URL (?CompraID=5)
     [Parameter]
     [SupplyParameterFromQuery]
     public int? CompraID { get; set; }
 
+    // Compra que devuelve la API; null si no existe o no es del usuario
     private ComprasDetailDTO compra;
     private string error = "";
 
     [CascadingParameter]
     private Task<AuthenticationState>? authenticationState { get; set; }
 
+    // Al abrir la página: averigua quién está conectado y pide la compra a la API
     protected override async Task OnInitializedAsync()
     {
         string userName = "";
 
+        // Nombre (email) del usuario conectado
         if (authenticationState is not null)
         {
             var authState = await authenticationState;
@@ -156,11 +174,13 @@
         {
             compra = await apiclient.GetDetailsForComprasAsync(CompraID);
         }
+        // Si la API responde con error (p. ej. 404 porque no existe), se deja compra a null
         catch (ApiException)
         {
             compra = null;
         }
 
+        // Solo el dueño de la compra puede verla: si es de otro usuario, se oculta y se pone el error
         if (compra == null || compra.CustomerUserName != userName)
         {
             compra = null;
@@ -168,4 +188,3 @@
         }
     }
 }
-

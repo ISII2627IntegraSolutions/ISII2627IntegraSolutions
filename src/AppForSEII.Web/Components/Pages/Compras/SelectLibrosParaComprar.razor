@@ -1,12 +1,18 @@
+@* UI DEL SELECT del CU1 Comprar libros (pasos 2-4, FA0, FA1, FA2): lista de libros, filtros y carrito *@
+@* Llama a la API: GET /api/Libro/GetLibrosParaComprar?genero=...&precioMaximo=... (LibroController) *@
+@* Su PageObject es test/AppForSEII.UIT/ComprarLibros/SelectLibrosParaComprar_PO.cs: los id="..." de aquí son los que busca *@
+@* @page = la URL de esta página. El menú (NavMenu.razor, enlace id="CreateCompra") lleva aquí *@
 @page "/compras/selectlibrosparacomprar"
 
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
+@* @inject = servicios que usa la página: el cliente de la API, el carrito compartido y el navegador de URLs *@
 @inject AppForSEIIAPIClient apiclient
 @inject CompraStateContainer compraState
 @inject NavigationManager navigation
 
 
+@* Precondición del CU: solo un usuario conectado puede entrar *@
 @attribute [Authorize]
 
 
@@ -16,8 +22,11 @@
 
     <h3>Seleccionar libros para comprar</h3>
 
-    
+
     @* Filtros de búsqueda *@
+    @* FA1: filtros por género y precio máximo. @bind="x" une el input con la variable x de @code *@
+    @* (el valor se guarda al salir del campo). MODIFICAR: para un filtro nuevo, copia uno de estos bloques, *@
+    @* ponle un id, crea su variable en @code y pásala en BuscarLibros() (la API también tiene que aceptarlo) *@
     <div class="row mb-3">
 
         <div class="col-md-4">
@@ -37,6 +46,7 @@
                    placeholder="Introduce un precio" @bind="precioMaximo" />
         </div>
 
+        @* Botones: @onclick="Metodo" llama a ese método de @code al pulsar *@
         <div class="col-md-4 d-flex align-items-end gap-2">
             <button class="btn btn-primary" id="BuscarLibros" @onclick="BuscarLibros">
                 Buscar
@@ -59,6 +69,7 @@
             <h4>Libros disponibles</h4>
 
 
+            @* Qué se enseña, en este orden: error de la API, "Cargando...", aviso de lista vacía o la tabla *@
             @if (mensajeError != null)
             {
                 <div class="alert alert-danger">
@@ -69,9 +80,11 @@
             {
                 <p>Cargando libros...</p>
             }
-        
+
             else if (!libros.Any())
             {
+                @* FA0 y FA1 sin resultados: el mismo div (id="NoHayLibros") con dos textos distintos *@
+                @* según haya filtros o no. Las pruebas comparan el texto exacto: si lo cambias, cámbialo en la prueba *@
                 <div class="alert alert-warning" id="NoHayLibros">
 
                     @if (string.IsNullOrWhiteSpace(genero)
@@ -87,9 +100,11 @@
                 </div>
             }
 
-            
+
             else
             {
+                @* Paso 2: tabla de libros. El orden de las columnas es el orden de los string[] en CheckListOfLibros *@
+                @* MODIFICAR: si añades o quitas una columna, añade/quita su <th> Y su <td>, y cambia los string[] de la prueba *@
                 <table class="table table-striped table-hover" id="TablaLibros">
                     <thead>
                         <tr>
@@ -102,15 +117,19 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @* Una fila por cada libro que devolvió la API *@
                         @foreach (var libro in libros)
                         {
                             <tr>
                                 <td>@libro.Titulo</td>
+                                @* "F2" = dos decimales; con el idioma español sale con coma: 19,95 € *@
                                 <td>@libro.PrecioCompra.ToString("F2") €</td>
                                 <td>@libro.FechaLanzamiento.ToString("dd/MM/yyyy")</td>
                                 <td>@libro.Genero</td>
                                 <td>@libro.Editorial</td>
                                 <td>
+                                    @* Paso 3: botón Añadir. Su id lleva el Id del libro (LibroComprar_1, LibroComprar_10...) *@
+                                    @* disabled = se desactiva si el libro ya está en el carrito *@
                                     <button class="btn btn-success" id="@($"LibroComprar_{libro.Id}")"
                                             disabled="@compraState.Compra.CompraItems.Any(ci => ci.LibroId == libro.Id)"
                                             @onclick="() => AnadirLibro(libro)">
@@ -127,7 +146,8 @@
 
 
         @* Carrito de compra *@
-       
+        @* Se pinta desde compraState (CompraStateContainer), no desde la tabla: por eso sigue lleno al volver del Create (FA5) *@
+
         <div class="col-md-4">
             <div class="card">
                 <div class="card-body">
@@ -150,6 +170,7 @@
                                     Cantidad: @item.Cantidad
                                 </p>
 
+                                @* Quitar este libro del carrito (id EliminarLibro_{Id}, lo usa la prueba del FA5) *@
                                 <button class="btn btn-danger btn-sm" id="@($"EliminarLibro_{item.LibroId}")"
                                         @onclick="() => EliminarLibro(item)">
                                     Eliminar
@@ -160,7 +181,8 @@
 
                     <hr />
 
-                    
+
+                @* Total del carrito. OJO: el texto incluye "Total: " delante del importe *@
                 <h5 id="PrecioTotal">
                     Total: @compraState.Compra.PrecioTotal.ToString("F2") €
                 </h5>
@@ -171,6 +193,7 @@
 </div>
 
 @* Botón para continuar *@
+@* Paso 4 y FA2: desactivado mientras el carrito está vacío *@
 <div class="row mt-3">
     <div class="col text-end">
 
@@ -188,34 +211,44 @@
 
 @code {
 
+    // Libros que devolvió la API. null = todavía no han llegado (se pinta "Cargando libros...")
     private ICollection<LibroParaComprarDTO>? libros;
 
+    // Variables de los filtros, unidas a los inputs con @bind
     private string? genero;
     private double? precioMaximo;
+    // Texto de error si falla la llamada a la API
     private string? mensajeError;
 
+    // Se ejecuta al abrir la página: carga todos los libros sin filtros
     protected override async Task OnInitializedAsync()
     {
         await BuscarLibros();
     }
 
+    // FA1: pide a la API los libros con los filtros actuales.
+    // Un filtro vacío se manda como null y la API no filtra por él.
+    // MODIFICAR: si añades un filtro, pásalo aquí como otro argumento (y regenera el cliente de la API
+    // si has cambiado el método del controlador).
     private async Task BuscarLibros()
     {
         mensajeError = null;
 
         try
         {
-           
+
             libros = await apiclient.GetLibrosParaComprarAsync(
                 string.IsNullOrWhiteSpace(genero) ? null : genero.Trim(),
                 precioMaximo);
 
         }
+        // La API respondió con error (p. ej. 400 si el precio máximo es negativo)
         catch (ApiException)
         {
             libros = new List<LibroParaComprarDTO>();
             mensajeError = "Error al obtener los libros disponibles.";
         }
+        // La API no está arrancada o no se puede conectar
         catch (HttpRequestException)
         {
             libros = new List<LibroParaComprarDTO>();
@@ -223,16 +256,19 @@
         }
     }
 
+    // Paso 3: mete el libro en el carrito compartido (con Cantidad = 2, ver CompraStateContainer)
     private void AnadirLibro(LibroParaComprarDTO libro)
     {
         compraState.AddLibroACompra(libro);
     }
 
+    // Quita el libro del carrito compartido y recalcula el total
     private void EliminarLibro(CompraItemDTO item)
     {
         compraState.EliminarLibroDeCompra(item);
     }
 
+    // Vacía los dos filtros y vuelve a cargar todos los libros
     private async Task LimpiarFiltros()
     {
         genero = null;
@@ -241,6 +277,7 @@
         await BuscarLibros();
     }
 
+    // Paso 4: si hay libros en el carrito, va al Create
     private void ComprarLibros()
     {
         if (compraState.Compra.CompraItems.Any())
@@ -249,5 +286,4 @@
         }
     }
 }
-
 
