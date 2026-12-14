@@ -84,7 +84,7 @@ namespace AppForSEII.UIT.ComprarLibros
             wait.Until(d => d.FindElements(By.CssSelector(".loading, .spinner")).Count == 0);
 
             // Espera fija de 1 s más, para que el menú esté listo
-            Thread.Sleep(1000);
+            Thread.Sleep(2000);
 
             // Paso 1: pulsa el enlace del menú con id="CreateCompra" (NavMenu.razor),
             // que lleva a /compras/selectlibrosparacomprar
@@ -173,8 +173,8 @@ namespace AppForSEII.UIT.ComprarLibros
         // Está desactivada con Skip porque necesita cambiar la base de datos antes
         // (script "Rellenar Stock.sql" de esta carpeta). Para ejecutarla: pon el stock a 0,
         // comenta la línea del Skip y quita las // de [Fact].
-        //[Fact(Skip = "Primero hay que poner a 0 el stock de todos los libros en la base de datos")]
-        [Fact]
+        [Fact(Skip = "Primero hay que poner a 0 el stock de todos los libros en la base de datos")]
+        //[Fact]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC1_04_AF0_NoHayLibrosDisponibles()
         {
@@ -397,5 +397,62 @@ namespace AppForSEII.UIT.ComprarLibros
 
             Assert.Equal("23,80 €", createCompra.GetPrecioTotal());
         }
+
+         [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC19_BF_AF1_AF1_AF3()
+        {
+             // Arrange: se preparan los PageObjects y lo que se espera ver al final
+            var createCompra = new CreateCompra_PO(_driver, _output);
+            var detailCompra = new DetailCompra_PO(_driver, _output);
+
+
+            var expectedLibrosDetail = new List<string[]>
+            {
+                new string[] { libroTitulo3, libroGenero3, libroEditorial3, libroPrecio3}
+
+            };
+
+             // La compra se guarda con la fecha de hoy
+            string fechaCompra = DateTime.Today.ToString("dd/MM/yyyy");
+
+            // Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectLibros.BuscarLibros(libroGenero1, "");
+            selectLibros.AnadirLibro(1);
+            selectLibros.BuscarLibros("", "10");
+            selectLibros.AnadirLibro(7);
+
+            createCompra.EliminarLibro(1);
+
+            selectLibros.ComprarLibros();
+
+             createCompra.RellenarDatosComprador(nombre, apellidos, direccion,
+                telefono, "PayPal" , "");
+        
+            createCompra.RellenarDatosPayPal("600000000");
+
+            // Confirmar compra abre el diálogo; GuardarCompra pulsa OK y se hace el POST a la API
+            createCompra.ConfirmarCompra();
+            createCompra.GuardarCompra();
+            
+            //Asserts
+
+
+             Assert.True(detailCompra.CheckDatosComprador(nombre + " " + apellidos,
+                direccion, telefono),
+                "Error en los datos del comprador");
+
+
+            Assert.True(detailCompra.CheckCodigoDescuento(""),
+                "Error en el código de descuento");
+
+            Assert.True(detailCompra.CheckListOfLibros(expectedLibrosDetail),
+                "Error en la lista de libros comprados");
+
+        }
+
+
     }
 }
