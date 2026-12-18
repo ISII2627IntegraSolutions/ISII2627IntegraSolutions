@@ -51,6 +51,7 @@ namespace AppForSEII.UT.ReposicionesController_test
         {
             // Libro correcto que se reutiliza en varios casos
             var item1 = new ReposicionItemDTO(1, "It", "Stephen King", 18.00m, 5);
+            var item2 = new ReposicionItemDTO(1, "It", "Stephen King", 18.00m, 4);
 
             // FA2: ningún libro
             var sinLibros = new ReposicionForCreateDTO("elena@uclm.es", "Elena", "Navarro", "Martínez", "600000000", "PayPal", null, new List<ReposicionItemDTO>());
@@ -96,6 +97,11 @@ namespace AppForSEII.UT.ReposicionesController_test
             var cantidadIncorrecta = new ReposicionForCreateDTO("elena@uclm.es", "Elena", "Navarro", "Martínez", "600000000", "PayPal", null,
                 new List<ReposicionItemDTO> { new ReposicionItemDTO(1, "It", "Stephen King", 18.00m, 1) });
             cantidadIncorrecta.TelefonoPayPal = "600000000";
+
+            var ReposicionPar = new ReposicionForCreateDTO("elena@uclm.es", "Elena", "Navarro", "Martínez", "600000000", "PayPal", null, new List<ReposicionItemDTO> { item2 });
+            ReposicionPar.TelefonoPayPal = "600000000";
+
+
             // Cada fila: los datos que se mandan y el mensaje que tiene que devolver el controlador
             var allTests = new List<object[]>
             {
@@ -109,7 +115,8 @@ namespace AppForSEII.UT.ReposicionesController_test
                 new object[] { libroRepetido, "Hay libros repetidos. Indica la cantidad en un único libro." },
                 new object[] { libroNoExiste, "No existe el libro con identificador 99." },
                 new object[] { libroConStock, "El libro 'Cien años de soledad' tiene stock y no necesita reposición." },
-                new object[] { cantidadIncorrecta, "La cantidad de 'It' debe ser mayor que 1." }
+                new object[] { cantidadIncorrecta, "La cantidad de 'It' debe ser mayor que 1." },
+                new object[] { ReposicionPar, "¡Error!, no se puede reponer un numero par de libros"}
             };
 
             return allTests;

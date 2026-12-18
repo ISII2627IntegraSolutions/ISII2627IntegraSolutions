@@ -173,6 +173,10 @@ namespace AppForSEII.API.Controllers
                     ModelState.AddModelError("ReposicionItems", $"La cantidad de '{libro.Titulo}' debe ser mayor que 1.");
                 }
                  // MODIFICAR: una comprobación nueva por libro (p. ej. una cantidad máxima) sería otro "else if" aquí
+                else if(item.Cantidad % 2 == 0)
+                {
+                    ModelState.AddModelError("ReposicionItems", "¡Error!, no se puede reponer un numero par de libros");
+                }
             }
               // Si algún libro ha fallado: 400 Bad Request con los errores
             if (!ModelState.IsValid)
